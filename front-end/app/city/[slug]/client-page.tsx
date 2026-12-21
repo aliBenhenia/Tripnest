@@ -226,6 +226,7 @@ async function geocodeCity(city: string, country?: string, signal?: AbortSignal)
 interface WikiInfo {
   title: string
   extract: string
+  summary: string
   thumbnail: string
   url: string
 }
@@ -241,7 +242,7 @@ async function fetchWikiDetails(lang: string, titles: string[], signal?: AbortSi
     chunks.map(async (chunk) => {
       const url =
         `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1` +
-        `&prop=pageimages|extracts&exintro=1&explaintext=1&exlimit=20` +
+        `&prop=pageimages|extracts|description&exintro=1&explaintext=1&exlimit=20` +
         `&piprop=thumbnail&pithumbsize=800&pilimit=20` +
         `&titles=${encodeURIComponent(chunk.join("|"))}`
       try {
@@ -266,6 +267,7 @@ async function fetchWikiDetails(lang: string, titles: string[], signal?: AbortSi
       out.set(normalize(page.title), {
         title: page.title,
         extract: page.extract || "",
+        summary: page.description || "",
         thumbnail: page.thumbnail?.source || "",
         url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(String(page.title).replace(/ /g, "_"))}`,
       })
@@ -295,7 +297,21 @@ async function wikipediaGeosearch(lat: number, lon: number, signal?: AbortSignal
 const BEACH_WORDS = /\b(beach|plage|playa|corniche|strand|bay|lagoon)\b/i
 const STAY_WORDS = /\b(hotel|resort|riad|hostel)\b/i
 const VIEW_WORDS = /\b(tower|lighthouse|viewpoint|bridge|skyline|hill|mount)\b/i
-const NOT_A_PLACE = /^(list of|geography of|history of|economy of|demographics of|timeline of|outline of)/i
+const NOT_A_PLACE = /^(list of|geography of|history of|economy of|demographics of|timeline of|outline of)|\b(siege|battle|war|revolt|riots?|massacre|bombings?|attacks?|treaty|conference|earthquake|championships?)\b/i
+/** Wikipedia's one-line description of an article gives away regions, events, people and
+ *  institutions, which have coordinates too but are nothing to visit. */
+const NOT_A_SIGHT = new RegExp(
+  "^(municipal )?(district|arrondissement|special ward)\\b|\\b(" +
+    "regions?|provinces?|prefecture|communes?|municipality|county|city (in|of)|capital|town|village|settlement|country|" +
+    "war|military|siege|battle|revolt|uprising|riots?|protests?|massacre|treaty|conference|earthquake|flood|fire|attacks?|" +
+    "bombings?|shooting|crash|disaster|accident|dynasty|sultanate|kingdom|caliphate|emirate|colony|protectorate|" +
+    "clubs?|team|tournament|championship|cup|race|league|festival|company|chain|airline|bank|newspaper|radio|television|" +
+    "agency|society|organi[sz]ation|schools?|college|university|faculty|institute|hospital|clinic|prison|station|tram|" +
+    "airport|air base|embassy|consulate|diocese|archdiocese|demolished|defunct|poet|historian|scholar|politician|" +
+    "footballer|writer|judge|physician|film|album|song" +
+    ")\\b|\\b\\d{3,4}\\s?[–-]\\s?\\d{2,4}\\b",
+  "i",
+)
 
 function classifyByTitle(title: string, extract: string): PlaceType {
   const text = `${title} ${extract.slice(0, 200)}`
@@ -320,7 +336,7 @@ async function loadWikipediaPlaces(geo: GeoCity, signal?: AbortSignal): Promise<
   for (const article of articles) {
     if (NOT_A_PLACE.test(article.title)) continue
     const info = details.get(normalize(article.title))
-    if (!info) continue
+    if (!info || NOT_A_SIGHT.test(info.summary)) continue
 
     places.push({
       id: `wiki-${article.pageid}`,
