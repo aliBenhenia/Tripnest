@@ -12,46 +12,41 @@
 
 ## 🌟 Key Features
 
-### 🧳 Smart Trip Planner
-- **Multi-destination planning** with route optimization
-- **Real-time travel calculations** (duration, fuel costs, distances)
-- **Activity integration** for each destination
-- **Packing lists** and **expense tracking**
-- **Companion management** and **document organization**
+### 🧳 Trip Planner
+- Trips with destinations, dates and status
+- Day-by-day itinerary, packing list, expenses, companions and documents
+- Trip stops that you can sort by dragging
+- Reminders for trips in the next 30 days
 
-### 🗺️ Explore Morocco
-- **Rich destination discovery** with detailed information
-- **Search and filtering** capabilities
-- **High-quality imagery** and location data
-- **User-generated content** and reviews
-- **Save favorites** functionality
+### 🗺️ Explore
+- Moroccan cities and favourites around the world, with map, best season and local time
+- Sights, beaches and hotels for any city, with photos and descriptions
+- Save places, or put them straight into a trip
 
-### 👤 User Experience
-- **JWT-based authentication** system
-- **Profile management** with avatar uploads
-- **Personalized recommendations**
-- **Responsive design** for all devices
-- **Dark mode support**
+### 🧰 Travel Toolkit
+- Seven-day weather, currency converter, Darija phrasebook, travel guide, bus and train links
+
+### 👤 Account
+- Sign up, profile with picture, password change, account deletion
+- Works on phones and computers
 
 ## 🏗️ Architecture Overview
 
 ```
 Tripnest/
-├── front-end/                 # Next.js 15 + TypeScript
-│   ├── components/           # Reusable UI components
-│   ├── pages/               # Next.js pages and API routes
-│   ├── store/               # Redux Toolkit state management
-│   ├── utils/               # Utility functions
-│   └── styles/              # Tailwind CSS styling
+├── front-end/                 # Next.js 16 + TypeScript
+│   ├── app/                 # Pages
+│   ├── components/          # Interface parts
+│   ├── hooks/               # React hooks
+│   └── lib/                 # API access, data, Redux store
 ├── backend/                  # Node.js + Express
-│   ├── src/
-│   │   ├── controllers/     # Route handlers
-│   │   ├── models/          # MongoDB schemas
-│   │   ├── routes/          # API endpoints
-│   │   ├── middleware/      # Express middleware
-│   │   ├── services/        # Business logic
-│   │   └── utils/           # Backend utilities
-│   └── uploads/             # User uploaded files
+│   └── src/
+│       ├── controllers/     # Route handlers
+│       ├── models/          # MongoDB schemas
+│       ├── routes/          # API endpoints
+│       ├── middleware/      # Express middleware
+│       ├── services/        # Business logic
+│       └── utils/           # Backend utilities
 ├── docker-compose.yml        # Development environment
 └── README.md                # This file
 ```
@@ -59,15 +54,12 @@ Tripnest/
 ## 🛠️ Tech Stack
 
 ### Frontend
-- **Framework**: Next.js 15 with App Router
+- **Framework**: Next.js 16 with App Router
 - **Language**: TypeScript
 - **Styling**: Tailwind CSS + Ant Design
 - **State Management**: Redux Toolkit
-- **UI Components**: Radix UI primitives
-- **Maps**: Leaflet & OpenLayers
-- **Forms**: React Hook Form + Zod validation
+- **Maps**: Google Maps
 - **HTTP Client**: Axios
-- **Charts**: Recharts
 
 ### Backend
 - **Runtime**: Node.js
@@ -75,31 +67,29 @@ Tripnest/
 - **Database**: MongoDB with Mongoose ODM
 - **Authentication**: JWT with refresh tokens
 - **File Uploads**: Multer
-- **Caching**: Redis
+- **Caching**: Redis (optional)
 - **Security**: bcryptjs, CORS, rate limiting
-- **Validation**: express-validator
+- **Validation**: Mongoose schemas
 
 ### DevOps & Deployment
 - **Containerization**: Docker + Docker Compose
-- **Deployment**: Vercel (Frontend), VPS (Backend)
-- **Reverse Proxy**: NGINX
+- **Deployment**: Vercel (frontend and backend) + MongoDB Atlas
 - **Environment**: dotenv configuration
-- **Process Management**: PM2 (production)
 
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js 18+ 
+- Node.js 22
 - MongoDB 6+
-- Redis 7+
+- Redis 7+ (optional)
 - Docker & Docker Compose (optional)
 
 ### Option 1: Docker (Recommended)
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/yourusername/tripnest.git
-   cd tripnest
+   git clone https://github.com/aliBenhenia/Tripnest.git
+   cd Tripnest
    ```
 
 2. **Set up environment variables**
@@ -134,10 +124,8 @@ Tripnest/
 
 2. **Set up environment variables**
    ```bash
-   # Backend environment
-   cd backend
-   cp .env.example .env
-   # Edit .env with your database URLs and secrets
+   cp ../.env.template .env   # set MONGO_URI
+   echo "BACKEND_URL=http://localhost:3001" > ../front-end/.env.local
    ```
 
 3. **Start the services**
@@ -151,57 +139,28 @@ Tripnest/
    npm run dev
    ```
 
-## 📡 API Documentation
+## 📡 API
 
-### Authentication Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/auth/signup` | User registration |
-| POST | `/api/auth/signin` | User login |
-| POST | `/api/auth/refresh` | Refresh JWT token |
-| POST | `/api/auth/logout` | User logout |
-
-### User Management
+All addresses except register, login and refresh need `Authorization: Bearer <accessToken>`.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/users/profile` | Get user profile |
-| PUT | `/api/users/profile` | Update profile |
-| POST | `/api/users/upload` | Upload avatar |
+| GET | `/api/health` | Server and database status |
+| POST | `/api/auth/register` | `{ username, email, password }`, returns the user and tokens |
+| POST | `/api/auth/login` | `{ email, password }`, returns the user and tokens |
+| POST | `/api/auth/refresh` | New tokens for a refresh token |
+| POST | `/api/auth/logout` | Ends the session |
+| GET | `/api/users/profile` | Profile with number of trips |
+| PATCH | `/api/users/update` | Username, bio and picture (form data, field `avatar`) |
+| PATCH | `/api/users/password` | `{ currentPassword, newPassword }` |
+| DELETE | `/api/users/account` | `{ password }`, removes the account and its data |
+| GET, POST | `/api/planner/trips` | List or create trips |
+| GET, PUT, DELETE | `/api/planner/trips/:id` | One trip |
+| GET, POST, PUT, DELETE | `/api/stops`, `/api/stops/:id` | Trip stops; `PUT /api/stops/order` keeps their order |
+| GET, POST, DELETE | `/api/saves`, `/api/saves/:id` | Saved places |
 
-### Trip Planning
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/planner/trips` | Get user trips |
-| POST | `/api/planner/trips` | Create new trip |
-| PUT | `/api/planner/trips/:id` | Update trip |
-| DELETE | `/api/planner/trips/:id` | Delete trip |
-| GET | `/api/planner/stops/:tripId` | Get trip stops |
-| POST | `/api/planner/stops` | Add new stop |
-
-### Discovery
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/destinations` | Get destinations |
-| GET | `/api/destinations/search` | Search destinations |
-| POST | `/api/saves` | Save item |
-| GET | `/api/saves` | Get saved items |
-
-### Response Format
-
-All API responses follow this structure:
-
-```json
-{
-  "status": "success|fail",
-  "message": "Optional message",
-  "data": { ... },
-  "error": { ... } // Only on fail status
-}
-```
+Activities, packing items, expenses, companions and documents of a trip have their own
+addresses in `backend/src/routes/planner.js`.
 
 ## 🧪 Development Scripts
 
@@ -210,37 +169,40 @@ All API responses follow this structure:
 npm run dev          # Start development server
 npm run build        # Build for production
 npm run start        # Start production server
-npm run lint         # Run ESLint
-npm run clean        # Clean build artifacts
 ```
 
 ### Backend
 ```bash
 npm run dev          # Start with nodemon
 npm start            # Start production server
-npm test             # Run tests
 ```
 
 ## 🔧 Configuration
 
-### Environment Variables
-
-#### Backend (.env)
+#### Backend (`backend/.env`)
 ```env
-NODE_ENV=development
-PORT=3001
-MONGO_URI=mongodb://localhost:27017/Tripnest
-REDIS_URL=redis://localhost:6379
-JWT_SECRET=your-jwt-secret
-JWT_REFRESH_SECRET=your-refresh-secret
-JWT_EXPIRES_IN=30d
+MONGO_URI=mongodb://localhost:27017/tripnest   # or MONGODB_URI
+JWT_SECRET=                                    # optional, long random text
+JWT_REFRESH_SECRET=                            # optional, long random text
+REDIS_URL=                                     # optional cache
 ```
 
-#### Frontend (.env.local)
+#### Frontend (`front-end/.env.local`)
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:3001
-NEXT_PUBLIC_APP_URL=http://localhost:3000
+BACKEND_URL=http://localhost:3001              # Next.js passes /api and /uploads on to it
 ```
+
+## ☁️ Hosting on Vercel (free)
+
+`vercel.json` runs the frontend and the backend as two services of one project, on one address.
+
+1. Import the repository as a new project, with the framework preset **Services**.
+2. Under **Storage**, create a free MongoDB Atlas database and connect it: this sets `MONGODB_URI`.
+3. Deploy, then open `/api/health` to see that the database is connected.
+
+Profile pictures are kept in MongoDB, because the server has no lasting disk. City places, maps,
+weather and exchange rates come from Wikipedia, OpenStreetMap, Google Maps, Open-Meteo and
+ExchangeRate-API, without keys.
 
 ## 📊 Performance Metrics
 
