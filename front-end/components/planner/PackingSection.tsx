@@ -35,8 +35,8 @@ export default function PackingSection({ items, onCreate, onUpdate, onDelete }: 
       else await onCreate(formData)
       resetForm()
       toast.success(editingItem ? "Item updated" : "Item added")
-    } catch {
-      toast.error("Could not save item")
+    } catch (err) {
+      toast.error((err as Error).message)
     }
   }
 
@@ -54,9 +54,9 @@ export default function PackingSection({ items, onCreate, onUpdate, onDelete }: 
 
   const togglePacked = async (item: PackingItem) => {
     try {
-      await onUpdate(item._id, { ...item, packed: !item.packed })
-    } catch {
-      toast.error("Could not update item")
+      await onUpdate(item._id, { packed: !item.packed })
+    } catch (err) {
+      toast.error((err as Error).message)
     }
   }
 
@@ -164,12 +164,14 @@ export default function PackingSection({ items, onCreate, onUpdate, onDelete }: 
               <div className="flex space-x-1">
                 <button
                   onClick={() => handleEdit(item)}
+                          aria-label="Edit"
                   className="text-gray-500 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100"
                 >
                   <Edit size={18} />
                 </button>
                 <button
-                  onClick={() => onDelete(item._id)}
+                  onClick={() => onDelete(item._id).catch((err) => toast.error(err.message))}
+                          aria-label="Delete"
                   className="text-red-500 hover:text-red-700 p-2 rounded-full hover:bg-red-50"
                 >
                   <Trash2 size={18} />

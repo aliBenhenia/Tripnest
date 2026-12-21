@@ -2,8 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home, Compass, Heart, User, Menu, Globe, ChevronDown, LogOut, LogIn, Plane } from "lucide-react"
-import toast from "react-hot-toast"
+import { Search, Home, Compass, Heart, User, Menu, LogOut, LogIn, Plane } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import useAuthRedux from "@/hooks/useAuthRedux"
 import { useState, useEffect } from "react"
@@ -11,11 +10,11 @@ import { useAppSelector } from "@/lib/redux/hooks"
 import { useRouter } from "next/navigation"
 import { useAppDispatch } from "@/lib/redux/hooks";
 import {setUserSuccess} from "@/lib/redux/slices/userSlice"
-import axios from "axios";
+import api, { hasSession, saves } from "@/lib/api"
+import { setSavedCount } from "@/lib/redux/slices/savedItemsSlice"
+import { avatarUrl } from "@/lib/avatar"
 import TripnestLogo from "./logo"
 import NotificationButton from "@/components/notification"
-// API URL
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
 export default function BottomNavigation() {
   const pathname = usePathname()
@@ -24,31 +23,27 @@ export default function BottomNavigation() {
   const [showProfileMenu, setShowProfileMenu] = useState(false)
   const router = useRouter()
   const dispatch = useAppDispatch();
-  const token = typeof window !== 'undefined' ? localStorage.getItem('TOKEN_KEY') : null;
   useEffect(() => {
-    if (token) {
-      // fetch user profile and update Redux store 
-      console.log("token", token)
-      const fetchUserProfile = async () => {
-        try {
-          const response = await axios.get(`${API_URL}/api/users/profile`, {
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-          })
-          setIsAuthenticated(true);
-          dispatch(setUserSuccess(response.data.data.user))
-          console.log("user profile data", response.data)
-        } catch (error) {
-          setIsAuthenticated(false);
-          console.error("Error fetching user profile:", error)
-        }
-      }
-      
-      fetchUserProfile()
+    if (!hasSession()) {
+      setIsAuthenticated(false)
+      return
     }
-  },[pathname])
+    let current = true
+    setIsAuthenticated(true)
+    Promise.all([api.get("/users/profile"), saves.list()])
+      .then(([profile, saved]) => {
+        if (!current) return
+        dispatch(setUserSuccess(profile.data.data.user))
+        dispatch(setSavedCount(saved.length))
+      })
+      .catch((error) => {
+        if (current && error.status === 401) {
+          logout()
+          setIsAuthenticated(false)
+        }
+      })
+    return () => { current = false }
+  }, [pathname, dispatch, logout])
   // Get user from Redux store
   const reduxUser = useAppSelector(state => state.user.currentUser)
   
@@ -62,7 +57,17 @@ export default function BottomNavigation() {
       icon: Home,
     },
     {
-      name: "Trips",
+      name: "Explore",
+      href: "/explore",
+      icon: Search,
+    },
+    {
+      name: "Planner",
+      href: "/planner",
+      icon: Plane,
+    },
+    {
+      name: "Stops",
       href: "/trips",
       icon: Compass,
     },
@@ -79,49 +84,25 @@ export default function BottomNavigation() {
   ]
 
   // Get the number of saved items from Redux store
-  const savedItems = useAppSelector(state => state.savedItems.items)
-  const savedItemsCount = savedItems.length
+  const savedItemsCount = useAppSelector(state => state.savedItems.count)
 
   const handleLogout = () => {
     logout()
     setShowProfileMenu(false)
     setIsAuthenticated(false);
     // If the current page is one that requires authentication, redirect to home
-    if (pathname.startsWith('/profile') || pathname.startsWith('/saved')) {
-      router.push('/')
-    }
+    router.push('/')
   }
 
   const toggleProfileMenu = () => {
     setShowProfileMenu(!showProfileMenu)
   }
 
-  // Get user avatar URL
-  const getAvatarUrl = () => {
-    // First check the Redux state
-    if (reduxUser?.avatar) {
-      if (reduxUser.avatar === "default-avatar.png")
-          return ("https://static.vecteezy.com/system/resources/previews/001/840/612/large_2x/picture-profile-icon-male-icon-human-or-people-sign-and-symbol-free-vector.jpg")
-      return `${API_URL}${reduxUser.avatar}`
-    } 
-    // Then check auth context user data 
-    else if (user?.avatar) {
-      return `${API_URL}${user.avatar}`
-    } 
-    // Generate avatar from name if available
-    else if (user?.name || reduxUser?.name) {
-      const name = user?.name || reduxUser?.name || ''
-      return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random`
-    }
-    // Default fallback
-    return "/images/default-avatar.png"
-  }
-
   return (
     <>
       {/* Mobile Bottom Navigation */}
-      <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-gray-200 flex justify-around py-2 md:hidden z-20">
-        {navigation.map((item) => {
+      <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-gray-200 flex justify-around py-2 md:hidden z-[45]">
+        {navigation.filter((item) => item.name !== 'Explore').map((item) => {
           const isActive = pathname === item.href
           return (
             <Link
@@ -139,14 +120,14 @@ export default function BottomNavigation() {
       </div>
 
       {/* Enhanced Desktop Navigation */}
-      <div className="hidden md:block fixed top-0 left-0 right-0 bg-white border-b border-gray-200 shadow-sm z-10">
+      <div className="hidden md:block fixed top-0 left-0 right-0 bg-white border-b border-gray-200 shadow-sm z-[45]">
         <div className="max-w-7xl mx-auto px-4 lg:px-8">
           <div className="h-16 flex items-center justify-between">
             {/* Left section with logo and main nav */}
             <div className="flex items-center gap-8">
               <TripnestLogo />
               <nav className="flex gap-1">
-                {navigation.slice(0, 3).map((item) => (
+                {navigation.filter((item) => item.name !== 'Planner' && item.name !== 'Profile').map((item) => (
                   <Link 
                     key={item.name}
                     href={item.href} 
@@ -164,35 +145,12 @@ export default function BottomNavigation() {
 
             {/* Right section with actions */}
             <div className="flex items-center gap-3">
-              {/* Language Selector */}
-              <button onClick={() => toast("Translations coming soon")}
-                className="flex items-center gap-1.5 px-3.5 py-2 text-sm text-gray-600 
-                hover:text-gray-900 rounded-full transition-all duration-200 
-                border border-gray-200 hover:border-primary/30 group
-                hover:bg-gradient-to-r hover:from-primary/[0.03] hover:to-primary/[0.05]
-                active:scale-[0.98]"
-              >
-                <Globe className="h-4 w-4 group-hover:text-primary transition-colors" />
-                <span className="font-medium">EN</span>
-                <ChevronDown className="h-4 w-4 opacity-50 group-hover:text-primary group-hover:opacity-100 transition-all" />
-              </button>
-
-              {/* Notifications */}
-              <button className="relative"
-              >
-                {/* <Bell className="h-[18px] w-[18px] group-hover:text-primary transition-colors" /> */}
-                <NotificationButton />
-                {/* <span className="absolute -top-0.5 -right-0.5 h-5 w-5 bg-primary 
-                  rounded-full text-[11px] font-medium flex items-center justify-center text-white 
-                  border-2 border-white shadow-sm scale-100 group-hover:scale-110 
-                  transition-transform group-hover:ring-2 ring-primary/20">
-                  3
-                </span> */}
-              </button>
+              {isAuthenticated && <NotificationButton />}
 
               {/* Saved Items */}
               <Link 
                 href="/saved" 
+                aria-label="Saved places"
                 className={`relative p-2.5 rounded-full transition-all duration-200 
                   border group active:scale-[0.98]
                   ${pathname === "/saved" 
@@ -215,6 +173,7 @@ export default function BottomNavigation() {
 
               {/* CTA Button */}
               <Button 
+                onClick={() => router.push("/planner")}
                 className="relative overflow-hidden bg-gradient-to-r from-primary to-primary/90 
                   text-white font-medium px-7 py-2.5 rounded-full
                   shadow-[0_3px_16px_-5px_rgba(255,71,71,0.25)]
@@ -227,8 +186,7 @@ export default function BottomNavigation() {
                   after:opacity-0 hover:after:opacity-100 after:transition-opacity
                   after:duration-500 border-0"
               >
-                <div className="relative flex items-center gap-2"
-                onClick={() => router.push("/planner")}>
+                <div className="relative flex items-center gap-2">
                   <Plane className="w-4 h-4" />
                   <span className="relative z-10 text-sm">Plan a Trip</span>
                   <svg 
@@ -251,13 +209,14 @@ export default function BottomNavigation() {
                   // Logged in user profile
                   <button 
                     onClick={toggleProfileMenu}
+                    aria-label="Profile menu"
                     className={`flex items-center gap-2 p-1.5 rounded-full border transition-all duration-200 group
                       ${pathname === "/profile" 
                         ? "border-primary text-primary bg-primary/[0.03]" 
                         : "border-gray-200 text-gray-600 hover:text-gray-900 hover:border-primary/30 hover:bg-gradient-to-r hover:from-primary/[0.03] hover:to-primary/[0.05]"}`}
                   >
                     <img
-                      src={getAvatarUrl()}
+                      src={avatarUrl(user?.avatar, user?.username)}
                       alt="Profile"
                       className="h-8 w-8 rounded-full ring-2 ring-transparent group-hover:ring-primary/20 transition-all object-cover"
                     />
@@ -280,7 +239,7 @@ export default function BottomNavigation() {
                 {showProfileMenu && isAuthenticated && (
                   <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50 border border-gray-100">
                     <div className="px-4 py-2 border-b border-gray-100">
-                      <p className="text-sm font-medium text-gray-900">{user?.name}</p>
+                      <p className="text-sm font-medium text-gray-900">{user?.username}</p>
                       <p className="text-xs text-gray-500 truncate">{user?.email}</p>
                     </div>
                     <Link

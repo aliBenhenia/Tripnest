@@ -1,5 +1,5 @@
 # Use the official Node.js image
-FROM node:18-alpine
+FROM node:22-alpine
 
 # Set working directory inside the container
 WORKDIR /app
@@ -8,7 +8,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install dependencies inside the container
-RUN npm install --legacy-peer-deps && npm install framer-motion --legacy-peer-deps
+RUN npm install
 
 
 # Copy the rest of the application code

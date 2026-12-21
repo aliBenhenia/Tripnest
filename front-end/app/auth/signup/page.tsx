@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import useAuthRedux from '@/hooks/useAuthRedux';
 import { motion } from 'framer-motion';
 import { Form, Input, Button, Alert, Progress, message } from 'antd';
@@ -36,7 +36,7 @@ export default function SignupPage() {
         form.setFields([
           { name: 'password', errors: [error] }
         ]);
-      } else if (error.toLowerCase().includes('name')) {
+      } else if (error.toLowerCase().includes('username')) {
         form.setFields([
           { name: 'name', errors: [error] }
         ]);
@@ -82,7 +82,7 @@ export default function SignupPage() {
       const success = await signup(values.name, values.email, values.password);
       if (success) {
         message.success('Account created successfully!');
-        router.push('/auth/login');
+        router.push('/');
       }
     } catch (err) {
       setFormError('Failed to create account. Please try again.');
@@ -120,18 +120,18 @@ export default function SignupPage() {
         scrollToFirstError
       >
         <Form.Item
-          label="Full Name"
+          label="Username"
           name="name"
           rules={[
-            { required: true, message: 'Please enter your full name' },
-            { min: 2, message: 'Name must be at least 2 characters' },
+            { required: true, message: 'Please choose a username' },
+            { min: 3, max: 30, message: 'Between 3 and 30 characters' },
           ]}
         >
           <Input
             size="large"
-            placeholder="John Doe"
+            placeholder="your name"
             disabled={isSubmitting}
-            autoComplete="name"
+            autoComplete="username"
           />
         </Form.Item>
 

@@ -12,35 +12,24 @@ import {
   Clock,
   X,
   Search,
-  Heart,
-  Share2
 } from 'lucide-react';
-import axios from 'axios';
+import toast from 'react-hot-toast';
+import { useRouter } from 'next/navigation';
+import api, { hasSession, loginAddress } from '@/lib/api';
 
-// Base URL for API
-const API_BASE_URL = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api`;
+interface Stop {
+  _id: string;
+  name: string;
+  description: string;
+  images: string[];
+  category: string;
+  rating: number;
+  duration: number;
+  location: string;
+  startDate: string;
+}
 
-// Add token from localStorage
-const getAuthToken = () => {
-  return localStorage.getItem('TOKEN_KEY');
-};
-
-// Axios instance with default config
-const api = axios.create({
-  baseURL: API_BASE_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  }
-});
-
-// Add auth token to requests
-api.interceptors.request.use((config) => {
-  const token = getAuthToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
+const NO_IMAGE = '/placeholder.svg';
 
 const categories = [
   { id: 'All', name: 'All Stops', icon: '🌍' },
@@ -50,13 +39,15 @@ const categories = [
 ];
 
 const TripPlanner = () => {
-  const [stops, setStops] = useState([]);
+  const [stops, setStops] = useState<Stop[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingStop, setEditingStop] = useState(null);
+  const [editingStop, setEditingStop] = useState<Stop | null>(null);
+  const [saving, setSaving] = useState(false);
+  const router = useRouter();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
   // Fetch all stops from API
   const fetchStops = async () => {
@@ -67,8 +58,7 @@ const TripPlanner = () => {
       setError(null);
     } catch (err) {
       console.error('Error fetching stops:', err);
-      setError('Failed to load trip stops');
-      setStops([]); // Show empty state
+      setError((err as Error).message);
     } finally {
       setLoading(false);
     }
@@ -76,8 +66,9 @@ const TripPlanner = () => {
 
   // Load stops on component mount
   useEffect(() => {
-    fetchStops();
-  }, []);
+    if (hasSession()) fetchStops();
+    else router.replace(loginAddress());
+  }, [router]);
 
   const filteredStops = stops.filter(stop => {
     if (!stop || typeof stop !== 'object') return false;
@@ -92,24 +83,26 @@ const TripPlanner = () => {
     return matchesCategory && matchesSearch;
   });
 
-  const handleDragStart = (e, stop) => {
-    e.dataTransfer.setData('stopId', stop._id || stop.id);
+  const handleDragStart = (e: any, stop: Stop) => {
+    e.dataTransfer.setData('stopId', stop._id);
   };
 
-  const handleDragOver = (e) => {
+  const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
   };
 
-  const handleDrop = (e, targetIndex) => {
+  const handleDrop = (e: React.DragEvent, targetId: string) => {
     e.preventDefault();
     const draggedId = e.dataTransfer.getData('stopId');
-    const draggedIndex = stops.findIndex(stop => (stop._id || stop.id) === draggedId);
+    const draggedIndex = stops.findIndex(stop => stop._id === draggedId);
+    const targetIndex = stops.findIndex(stop => stop._id === targetId);
     
     if (draggedIndex !== -1 && draggedIndex !== targetIndex) {
       const newStops = [...stops];
       const [movedItem] = newStops.splice(draggedIndex, 1);
       newStops.splice(targetIndex, 0, movedItem);
       setStops(newStops);
+      api.put('/stops/order', { ids: newStops.map((s) => s._id) }).catch((err) => toast.error(err.message));
     }
   };
 
@@ -118,60 +111,53 @@ const TripPlanner = () => {
     setIsModalOpen(true);
   };
 
-  const openEditStopModal = (stop) => {
+  const openEditStopModal = (stop: Stop) => {
     setEditingStop(stop);
     setIsModalOpen(true);
   };
 
-  const deleteStop = async (id) => {
+  const deleteStop = async (id: string) => {
     try {
       await api.delete(`/stops/${id}`);
       setStops(stops.filter(stop => stop._id !== id));
     } catch (err) {
       console.error('Error deleting stop:', err);
-      setError('Failed to delete stop');
+      toast.error((err as Error).message);
     }
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const formData = new FormData(e.target);
-    const stopData = {
-      name: formData.get('name'),
-      description: formData.get('description'),
-      images: (formData.get('images') || '').toString().split(',').map(url => url.trim()).filter(url => url),
-      category: formData.get('category'),
-      location: formData.get('location'),
-      startDate: formData.get('startDate'),
-      duration: formData.get('duration'),
-      rating: parseFloat(formData.get('rating')) || 4.5
+    const form = new FormData(e.currentTarget);
+    const text = (name: string) => String(form.get(name) || '').trim();
+    const data = {
+      name: text('name'),
+      description: text('description'),
+      images: text('images').split(',').map((url) => url.trim()).filter(Boolean),
+      category: text('category'),
+      location: text('location'),
+      startDate: text('startDate'),
+      duration: Number(text('duration')),
+      rating: Number(text('rating')),
     };
-    
+    setSaving(true);
     try {
-      const response = await api.post('/stops', stopData);
-      setStops([...stops, response.data]);
+      if (editingStop) {
+        const { data: updated } = await api.put(`/stops/${editingStop._id}`, data);
+        setStops(stops.map((stop) => (stop._id === updated._id ? updated : stop)));
+      } else {
+        const { data: created } = await api.post('/stops', data);
+        setStops([...stops, created]);
+      }
       setIsModalOpen(false);
-      e.target.reset();
     } catch (err) {
-      console.error('Error adding stop:', err);
-      setError('Failed to add stop');
+      toast.error((err as Error).message);
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleUpdate = async (id, updatedData) => {
-    try {
-      const response = await api.put(`/stops/${id}`, updatedData);
-      setStops(stops.map(stop => 
-        stop._id === id ? response.data : stop
-      ));
-      setIsModalOpen(false);
-    } catch (err) {
-      console.error('Error updating stop:', err);
-      setError('Failed to update stop');
-    }
-  };
-
-  const getCategoryColor = (category) => {
+  const getCategoryColor = (category: string) => {
     switch (category) {
       case 'Sightseeing': return 'bg-blue-100 text-blue-800';
       case 'Historical': return 'bg-purple-100 text-purple-800';
@@ -180,10 +166,11 @@ const TripPlanner = () => {
     }
   };
 
-  const formatDate = (dateString) => {
+  const formatDate = (dateString?: string) => {
     if (!dateString) return 'No date set';
     const date = new Date(dateString);
     return date.toLocaleDateString('en-US', { 
+      timeZone: 'UTC',
       year: 'numeric', 
       month: 'short', 
       day: 'numeric' 
@@ -192,7 +179,7 @@ const TripPlanner = () => {
 
   const calculateTotalHours = () => {
     return stops.reduce((total, stop) => {
-      const hours = parseFloat(stop.duration) || 0;
+      const hours = Number(stop.duration) || 0;
       return total + hours;
     }, 0).toFixed(1);
   };
@@ -234,9 +221,9 @@ const TripPlanner = () => {
             <div>
               <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
                 <span className="text-4xl">🌍</span>
-                Your Trip Planner
+                Your Trip Stops
               </h1>
-              <p className="text-gray-600 mt-1">Plan your perfect journey with our interactive planner</p>
+              <p className="text-gray-600 mt-1">Collect the places you want to visit, and drag the cards into your order</p>
             </div>
             <motion.button
               whileHover={{ scale: 1.05 }}
@@ -356,7 +343,7 @@ const TripPlanner = () => {
         {/* Stops Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           <AnimatePresence>
-            {filteredStops.map((stop, index) => (
+            {filteredStops.map((stop) => (
               <motion.div
                 key={stop._id}
                 initial={{ opacity: 0, y: 20 }}
@@ -366,17 +353,17 @@ const TripPlanner = () => {
                 draggable
                 onDragStart={(e) => handleDragStart(e, stop)}
                 onDragOver={handleDragOver}
-                onDrop={(e) => handleDrop(e, index)}
+                onDrop={(e) => handleDrop(e, stop._id)}
                 className="bg-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden group cursor-move"
               >
                 <div className="relative">
                   <div className="h-48 overflow-hidden">
                     <img
-                      src={stop.images?.[0] || 'https://placehold.co/600x400?text=No+Image'}
+                      src={stop.images?.[0] || NO_IMAGE}
                       alt={stop.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       onError={(e) => {
-                        e.target.src = 'https://placehold.co/600x400?text=Image+Error';
+                        if (!e.currentTarget.src.endsWith(NO_IMAGE)) e.currentTarget.src = NO_IMAGE;
                       }}
                     />
                   </div>
@@ -423,6 +410,7 @@ const TripPlanner = () => {
                         whileHover={{ scale: 1.1 }}
                         whileTap={{ scale: 0.9 }}
                         onClick={() => openEditStopModal(stop)}
+                        aria-label="Edit stop"
                         className="p-2 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
                       >
                         <Edit3 className="w-4 h-4" />
@@ -432,6 +420,7 @@ const TripPlanner = () => {
                         whileHover={{ scale: 1.1 }}
                         whileTap={{ scale: 0.9 }}
                         onClick={() => deleteStop(stop._id)}
+                        aria-label="Delete stop"
                         className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -449,13 +438,13 @@ const TripPlanner = () => {
             <div className="text-gray-400 mb-4">
               <MapPin className="w-16 h-16 mx-auto" />
             </div>
-            <h3 className="text-xl font-medium text-gray-900 mb-2">No stops found</h3>
-            <p className="text-gray-600 mb-6">Try adjusting your search or filters</p>
+            <h3 className="text-xl font-medium text-gray-900 mb-2">{stops.length ? 'No stops found' : 'No stops yet'}</h3>
+            <p className="text-gray-600 mb-6">{stops.length ? 'Try adjusting your search or filters' : 'Add the first place you want to visit'}</p>
             <button
               onClick={openNewStopModal}
               className="bg-indigo-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-indigo-700 transition-colors"
             >
-              Add Your First Stop
+              {stops.length ? 'Add a Stop' : 'Add Your First Stop'}
             </button>
           </div>
         )}
@@ -468,7 +457,7 @@ const TripPlanner = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+            className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-[60]"
             onClick={() => setIsModalOpen(false)}
           >
             <motion.div
@@ -490,25 +479,7 @@ const TripPlanner = () => {
                 </button>
               </div>
               
-              <form onSubmit={(e) => {
-                e.preventDefault();
-                if (editingStop) {
-                  const formData = new FormData(e.target);
-                  const updateData = {
-                    name: formData.get('name'),
-                    description: formData.get('description'),
-images: (formData.get('images') || '').toString().split(',').map(url => url.trim()).filter(url => url),
-                    category: formData.get('category'),
-                    location: formData.get('location'),
-                    startDate: formData.get('startDate'),
-                    duration: formData.get('duration'),
-                    rating: parseFloat(formData.get('rating'))
-                  };
-                  handleUpdate(editingStop._id, updateData);
-                } else {
-                  handleSubmit(e);
-                }
-              }} className="space-y-4">
+              <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Stop Name</label>
                   <input
@@ -614,6 +585,7 @@ images: (formData.get('images') || '').toString().split(',').map(url => url.trim
                   </button>
                   <button
                     type="submit"
+                    disabled={saving}
                     className="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
                   >
                     {editingStop ? 'Update' : 'Add'} Stop

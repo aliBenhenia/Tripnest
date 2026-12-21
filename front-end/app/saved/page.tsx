@@ -1,12 +1,8 @@
-// pages/saved.js
 "use client";
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
-  HeartFilled, 
-  HeartOutlined, 
   DeleteOutlined, 
-  EditOutlined,
   CalendarOutlined,
   SearchOutlined,
   FilterOutlined
@@ -16,93 +12,50 @@ import { MapPin } from "lucide-react"; // nice map icon
 import { 
   Button, 
   Card, 
-  Row, 
-  Col, 
   Space, 
   Input, 
   Select, 
   Empty, 
   Spin, 
-  message,
   Modal,
   Typography,
   Badge
 } from 'antd';
 import { motion, AnimatePresence } from 'framer-motion';
-import axios from 'axios';
 import toast from 'react-hot-toast';
+import { hasSession, loginAddress, saves, type SavedPlace } from '@/lib/api';
+import PlanVisitModal from '@/components/PlanVisitModal';
 
 const { Title, Text } = Typography;
 
 const SavedPage = () => {
   const router = useRouter();
-  const [savedItems, setSavedItems] = useState([]);
+  const [savedItems, setSavedItems] = useState<SavedPlace[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('all');
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
-  const [itemToDelete, setItemToDelete] = useState(null);
-  const [token, setToken] = useState('');
+  const [itemToDelete, setItemToDelete] = useState<SavedPlace | null>(null);
+  const [planning, setPlanning] = useState<SavedPlace | null>(null);
 
   useEffect(() => {
-    const fetchToken = () => {
-      const storedToken = localStorage.getItem('TOKEN_KEY');
-      setToken(storedToken);
-      if (!storedToken) {
-        router.push('/auth/login');
-      }
-    };
-
-    fetchToken();
+    if (!hasSession()) {
+      router.replace(loginAddress());
+      return;
+    }
+    saves.list()
+      .then(setSavedItems)
+      .catch((error) => toast.error(error.message))
+      .finally(() => setLoading(false));
   }, [router]);
 
-  useEffect(() => {
-    if (token) {
-      fetchSavedItems();
-    }
-  }, [token]);
-
-/*************  ✨ Windsurf Command ⭐  *************/
-/**
- * Fetches the saved items for the authenticated user.
- * Utilizes the user's token for authorization to make a GET request 
- * to the saved items API endpoint. Updates the savedItems state 
- * with the data received from the server. Handles errors by logging 
- * them to the console and displaying an error message. 
- * Sets the loading state to true while the request is in progress 
- * and false once completed.
- */
-
-/*******  47aacdb1-edc5-4314-9162-3f88541df116  *******/
-  const fetchSavedItems = async () => {
+  const handleDeleteItem = async (itemId: string) => {
     try {
-      setLoading(true);
-      const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/saves`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      setSavedItems(response.data);
+      await saves.remove(itemId);
+      setSavedItems((items) => items.filter((item) => item._id !== itemId));
+      toast.success('Item removed from favorites');
     } catch (error) {
-      console.error('Error fetching saved items:', error);
-      message.error('Failed to fetch saved items');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDeleteItem = async (itemId) => {
-    try {
-      await axios.delete(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/saves/${itemId}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      setSavedItems(savedItems.filter(item => item._id !== itemId));
-      message.success('Item removed from favorites');
-    } catch (error) {
-      console.error('Error deleting item:', error);
-      message.error('Failed to remove item');
+      toast.error((error as Error).message);
     }
   };
 
@@ -117,25 +70,11 @@ const SavedPage = () => {
     return matchesSearch && matchesFilter;
   });
 
-  const getTypeColor = (type) => {
-    switch (type) {
-      case 'attraction': return 'blue';
-      case 'restaurant': return 'green';
-      case 'hotel': return 'purple';
-      case 'activity': return 'orange';
-      default: return 'default';
-    }
-  };
-
-  const getTypeIcon = (type) => {
-    switch (type) {
-      case 'attraction': return '🏛️';
-      case 'restaurant': return '🍽️';
-      case 'hotel': return '🏨';
-      case 'activity': return '🎪';
-      default: return '📍';
-    }
-  };
+  const types = [...new Set(savedItems.map((item) => item.type).filter(Boolean))] as string[];
+  const COLORS: Record<string, string> = { Beach: 'cyan', Photography: 'purple', Tour: 'blue', Travel: 'green', City: 'orange' };
+  const ICONS: Record<string, string> = { Beach: '🏖️', Photography: '📷', Tour: '🏛️', Travel: '🏨', City: '🏙️' };
+  const getTypeColor = (type = '') => COLORS[type] || 'default';
+  const getTypeIcon = (type = '') => ICONS[type] || '📍';
 
   if (loading) {
     return (
@@ -158,7 +97,7 @@ const SavedPage = () => {
             My Saved Items
           </Title>
           <Text type="secondary" className="text-lg">
-            {savedItems.length} items saved
+            {savedItems.length} {savedItems.length === 1 ? 'item' : 'items'} saved
           </Text>
         </motion.div>
 
@@ -187,18 +126,17 @@ const SavedPage = () => {
                 suffixIcon={<FilterOutlined className="text-gray-400" />}
               >
                 <Select.Option value="all">All Types</Select.Option>
-                <Select.Option value="attraction">Attractions</Select.Option>
-                <Select.Option value="restaurant">Restaurants</Select.Option>
-                <Select.Option value="hotel">Hotels</Select.Option>
-                <Select.Option value="activity">Activities</Select.Option>
+                {types.map((type) => (
+                  <Select.Option key={type} value={type}>{type}</Select.Option>
+                ))}
               </Select>
             </div>
             <Button
               type="primary"
-              onClick={() => router.push('/')}
+              onClick={() => router.push('/explore')}
               className="bg-blue-600 hover:bg-blue-700 rounded-lg"
             >
-              Back to Explore
+              Explore places
             </Button>
           </div>
         </motion.div>
@@ -218,7 +156,7 @@ const SavedPage = () => {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.1 }}
                   whileHover={{ y: -5 }}
-                  className="cursor-pointer"
+                  
                 >
                   <Card
                     hoverable
@@ -254,6 +192,7 @@ const SavedPage = () => {
                         />
                       </div>
                       <Button
+                        aria-label="Remove"
                         type="text"
                         danger
                         icon={<DeleteOutlined />}
@@ -309,7 +248,7 @@ const SavedPage = () => {
                         className="bg-blue-600 hover:bg-blue-700"
                         onClick={(e) => {
                           e.stopPropagation();
-                          toast('Planning feature coming soon');
+                          setPlanning(item);
                         }}
                       >
                         Plan Visit
@@ -330,7 +269,7 @@ const SavedPage = () => {
                 description={
                   <div>
                     <Title level={4} className="text-gray-600 mb-2">
-                      No saved items yet
+                      {savedItems.length ? 'Nothing matches your search' : 'No saved items yet'}
                     </Title>
                     <Text type="secondary">
                       Start exploring and save your favorite places!
@@ -340,7 +279,7 @@ const SavedPage = () => {
               />
               <Button
                 type="primary"
-                onClick={() => router.push('/')}
+                onClick={() => router.push('/explore')}
                 className="mt-4 bg-blue-600 hover:bg-blue-700"
               >
                 Explore Places
@@ -348,6 +287,12 @@ const SavedPage = () => {
             </motion.div>
           )}
         </AnimatePresence>
+
+        <PlanVisitModal
+          open={!!planning}
+          onClose={() => setPlanning(null)}
+          place={{ name: planning?.name, notes: planning?.description }}
+        />
 
         {/* Delete Confirmation Modal */}
         <Modal

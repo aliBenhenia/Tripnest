@@ -1,9 +1,7 @@
 "use client"
 
 import { motion } from "framer-motion"
-import { Eye, Edit, Trash2, Calendar, MapPin, Heart } from "lucide-react"
-import { useAppDispatch, useAppSelector } from "@/lib/redux/hooks"
-import { addSavedItem, removeSavedItem } from "@/lib/redux/slices/savedItemsSlice"
+import { Eye, Edit, Trash2, Calendar, MapPin } from "lucide-react"
 import type { Trip } from "@/lib/planner-api"
 import {
   formatTripDates,
@@ -12,7 +10,6 @@ import {
   STATUS_LABELS,
   daysUntil,
 } from "@/lib/trip-utils"
-import toast from "react-hot-toast"
 
 type TripCardProps = {
   trip: Trip
@@ -29,32 +26,8 @@ export default function TripCard({
   onDeleteTrip,
   index = 0,
 }: TripCardProps) {
-  const dispatch = useAppDispatch()
-  const savedItems = useAppSelector((state) => state.savedItems.items)
-  const isSaved = savedItems.some((item) => item.id === `trip-${trip._id}`)
-
   const image = getTripImage(trip.destinations)
   const days = daysUntil(trip.checkIn)
-
-  const handleSave = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    if (isSaved) {
-      dispatch(removeSavedItem(`trip-${trip._id}`))
-      toast("Removed from saved trips")
-    } else {
-      dispatch(
-        addSavedItem({
-          id: `trip-${trip._id}`,
-          title: trip.name,
-          description: trip.destinations,
-          image,
-          type: "city",
-          savedAt: new Date().toISOString(),
-        })
-      )
-      toast.success("Trip saved")
-    }
-  }
 
   const handleEdit = (e: React.MouseEvent) => {
     e.stopPropagation()
@@ -79,15 +52,6 @@ export default function TripCard({
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
         <div className="absolute top-3 right-3 flex gap-2">
-          <button
-            onClick={handleSave}
-            className={`p-2 rounded-full shadow-md transition-colors ${
-              isSaved ? "bg-red-500 text-white" : "bg-white/90 text-gray-600 hover:text-red-500"
-            }`}
-            aria-label={isSaved ? "Remove from saved trips" : "Save trip"}
-          >
-            <Heart className={`h-4 w-4 ${isSaved ? "fill-white" : ""}`} />
-          </button>
         </div>
         <div className="absolute bottom-3 left-3 right-3">
           <h3 className="text-xl font-bold text-white drop-shadow">{trip.name}</h3>

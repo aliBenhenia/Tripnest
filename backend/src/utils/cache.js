@@ -1,46 +1,28 @@
-// src/utils/cache.js
-const redis = require('redis');
+// Optional cache: used when REDIS_URL is set, otherwise every call goes to the database.
+const { redisUrl } = require('../config/env');
 
-const redisClient = redis.createClient({
-  url: process.env.REDIS_URL || 'redis://localhost:6379'
-});
+let client = null;
+if (redisUrl) {
+  client = require('redis').createClient({ url: redisUrl });
+  client.on('error', (err) => console.error('Redis error:', err.message));
+  client.connect().catch(() => {});
+}
 
-redisClient.on('error', (err) => {
-  console.error('Redis error:', err);
-});
-
-(async () => {
-  await redisClient.connect();
-  console.log('Redis connected');
-})();
-
-async function getCache(key) {
+const attempt = async (action) => {
+  if (!client?.isReady) return null;
   try {
-    const data = await redisClient.get(key);
-    return data ? JSON.parse(data) : null;
+    return await action();
   } catch (err) {
-    console.error('Redis get error:', err);
+    console.error('Redis error:', err.message);
     return null;
   }
-}
+};
 
-async function setCache(key, value, ttl = 300) {
-  try {
-    await redisClient.setEx(key, ttl, JSON.stringify(value));
-  } catch (err) {
-    console.error('Redis set error:', err);
-  }
-}
+const getCache = (key) => attempt(async () => JSON.parse(await client.get(key)));
+const setCache = (key, value, ttl = 300) => attempt(() => client.setEx(key, ttl, JSON.stringify(value)));
+const clearCacheByPrefix = (prefix) => attempt(async () => {
+  const keys = await client.keys(`${prefix}*`);
+  if (keys.length) await client.del(keys);
+});
 
-async function clearCacheByPrefix(prefix) {
-  try {
-    const keys = await redisClient.keys(`${prefix}*`);
-    if (keys.length > 0) {
-      await redisClient.del(keys);
-    }
-  } catch (err) {
-    console.error('Redis delete error:', err);
-  }
-}
-
-module.exports = { redisClient, getCache, setCache, clearCacheByPrefix };
+module.exports = { redisClient: client, getCache, setCache, clearCacheByPrefix };

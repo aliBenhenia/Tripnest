@@ -18,19 +18,18 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Morocco Travel Explorer",
-  description: "Explore the beautiful cities and experiences of Morocco. Find the best destinations, accommodations, and activities for your next trip.",
-  generator: 'v0dev',
-  applicationName: 'Morocco Travel Explorer',
+  title: "Tripnest: plan your trip to Morocco",
+  description: "Discover Moroccan cities and sights, save your favourites, and plan trips with itinerary, packing list and budget.",
+  applicationName: 'Tripnest',
+  icons: { icon: '/icon.svg' },
   keywords: ['morocco', 'travel', 'tourism', 'cities', 'experiences', 'destinations'],
-  authors: [{ name: 'Your Name' }],
+  authors: [{ name: 'Ali Benhenia' }],
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://your-domain.com',
-    title: 'Morocco Travel Explorer',
+    title: 'Tripnest',
     description: 'Explore the beautiful cities and experiences of Morocco',
-    siteName: 'Morocco Travel Explorer',
+    siteName: 'Tripnest',
   },
 };
 
@@ -38,8 +37,6 @@ export const viewport = {
   colorScheme: 'light',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
 };
 
 // Antd-based Skeleton Loading Component
@@ -85,12 +82,6 @@ export default function RootLayout({
   return (
     <html lang="en" className={inter.className}>
       <head>
-        <link
-          rel="preload"
-          href="/placeholder.svg"
-          as="image"
-          type="image/svg+xml"
-        />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="format-detection" content="telephone=no" />

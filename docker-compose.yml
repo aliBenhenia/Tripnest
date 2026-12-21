@@ -55,7 +55,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+      BACKEND_URL: http://backend:3001  # Next.js passes /api and /uploads on to the backend
     depends_on:
       - backend
     volumes:

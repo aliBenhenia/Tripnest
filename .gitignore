@@ -29,10 +29,11 @@ out/
 
 # Docker
 docker-compose.override.yml
-**/Dockerfile*
-**/docker-compose*.yml
-**/docker-compose.override.yml
-**/docker-compose.local.yml
+
+# Tools
+.vercel
+*.tsbuildinfo
+next-env.d.ts
 
 # MongoDB data volume (optional, prevents local DB files from being committed)
 mongodb_data/

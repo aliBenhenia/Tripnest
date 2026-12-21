@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Search, Loader } from 'lucide-react'
 import Link from 'next/link'
-import { moroccanCities } from '@/lib/data'
+import { destinations } from '@/lib/data'
 
 interface City {
   id: string
@@ -36,8 +36,8 @@ export function SearchBar({ onSearch }: SearchBarProps) {
     }
 
     const q = searchQuery.trim().toLowerCase()
-    const results = moroccanCities
-      .filter(city => city.name.toLowerCase().includes(q))
+    const results = destinations
+      .filter(city => `${city.name} ${city.country}`.toLowerCase().includes(q))
       .map(city => ({
         id: String(city.id),
         name: city.name,
@@ -97,7 +97,7 @@ export function SearchBar({ onSearch }: SearchBarProps) {
         </div>
         <input
           type="text"
-          placeholder="Search destinations, hotels, activities..."
+          placeholder="Search a city or country..."
           className="w-full pl-12 pr-5 py-3 text-base text-gray-900 bg-white border border-gray-300 rounded-full shadow-md placeholder:text-gray-400
             focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary hover:border-gray-400 transition"
           value={searchQuery}
@@ -142,10 +142,10 @@ export function SearchBar({ onSearch }: SearchBarProps) {
             ) : searchQuery.trim() !== '' ? (
               <div className="px-6 py-10 text-center text-gray-700">
                 <Search className="mx-auto mb-3 h-10 w-10 text-gray-400" />
-                <p className="font-semibold text-gray-900 text-lg">No results found</p>
-                <p className="mt-1 text-sm">
-                  We couldn't find "{searchQuery}" in our destinations.
-                </p>
+                <p className="font-semibold text-gray-900 text-lg">Not one of our picks</p>
+                <Link href={`/city/${encodeURIComponent(searchQuery.trim().toLowerCase().replace(/\s+/g, '-'))}`} className="mt-2 inline-block text-sm text-blue-600 underline">
+                  Explore "{searchQuery.trim()}" on the map instead
+                </Link>
               </div>
             ) : (
               <div className="px-6 py-4 text-gray-700">

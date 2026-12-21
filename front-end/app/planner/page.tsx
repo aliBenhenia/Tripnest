@@ -1,43 +1,43 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { useRouter } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion"
 import { Plane } from "lucide-react"
 import PlannerDashboard from "@/components/planner/PlannerDashboard"
 import TripDetails from "@/components/planner/TripDetails"
 import apiService, {
   fetchUserProfile,
-  resolveAvatar,
   type Trip,
   type TripInput,
   type UserProfile,
 } from "@/lib/planner-api"
 import toast from "react-hot-toast"
+import { avatarUrl } from "@/lib/avatar"
+import { loginAddress } from "@/lib/api"
 
 export default function TravelPlanner() {
+  const router = useRouter()
   const [trips, setTrips] = useState<Trip[]>([])
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null)
   const [activeTab, setActiveTab] = useState("dashboard")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [userData, setUserData] = useState<UserProfile | null>(null)
-  const [avatarHref, setAvatarHref] = useState("")
 
   useEffect(() => {
     const token = localStorage.getItem("TOKEN_KEY")
     if (!token) {
-      window.location.href = "/auth/login"
+      window.location.href = loginAddress()
       return
     }
     loadTrips()
     fetchUserProfile()
       .then((user) => {
         setUserData(user)
-        setAvatarHref(resolveAvatar(user.avatar, user.name))
       })
       .catch((err) => {
         console.error("Error fetching user profile:", err)
-        setAvatarHref(resolveAvatar(undefined, "Traveler"))
       })
   }, [])
 
@@ -49,7 +49,7 @@ export default function TravelPlanner() {
       setError(null)
     } catch (err) {
       console.error(err)
-      setError("Failed to load trips")
+      setError((err as Error).message)
     } finally {
       setLoading(false)
     }
@@ -58,12 +58,12 @@ export default function TravelPlanner() {
   const handleCreateTrip = async (tripData: TripInput) => {
     try {
       const newTrip = await apiService.createTrip(tripData)
-      setTrips((prev) => [...prev, newTrip])
+      setTrips((prev) => [newTrip, ...prev])
       toast.success("Trip created!")
     } catch (err) {
       console.error(err)
-      setError("Failed to create trip")
-      toast.error("Could not create trip")
+      toast.error((err as Error).message)
+      throw err // the form stays open
     }
   }
 
@@ -77,8 +77,8 @@ export default function TravelPlanner() {
       toast.success("Trip updated")
     } catch (err) {
       console.error(err)
-      setError("Failed to update trip")
-      toast.error("Could not update trip")
+      toast.error((err as Error).message)
+      throw err // the form stays open
     }
   }
 
@@ -93,8 +93,7 @@ export default function TravelPlanner() {
       toast.success("Trip deleted")
     } catch (err) {
       console.error(err)
-      setError("Failed to delete trip")
-      toast.error("Could not delete trip")
+      toast.error((err as Error).message)
     }
   }
 
@@ -121,7 +120,7 @@ export default function TravelPlanner() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-      <header className="bg-white/80 backdrop-blur-md shadow-lg sticky top-0 z-40">
+      <header className="bg-white/80 backdrop-blur-md shadow-lg sticky top-0 md:top-16 z-40">
         <div className="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8 flex justify-between items-center">
           <div className="flex items-center">
             <div className="p-2 rounded-xl bg-blue-50 mr-3">
@@ -137,13 +136,13 @@ export default function TravelPlanner() {
             </motion.h1>
           </div>
           <button
-            onClick={() => (window.location.href = "/")}
+            onClick={() => router.push("/profile")}
             className="flex items-center gap-2 px-2 py-1 rounded-full hover:bg-gray-100 transition-colors"
-            title="Go to home"
+            title="Your profile"
           >
             <img
-              src={avatarHref}
-              alt={userData?.name || "Profile"}
+              src={avatarUrl(userData?.avatar, userData?.username)}
+              alt={"Your profile"}
               className="w-10 h-10 rounded-full object-cover border-2 border-blue-200"
             />
           </button>

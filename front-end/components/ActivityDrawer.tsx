@@ -1,11 +1,14 @@
 "use client";
 
-import React, { use, useEffect, useState } from "react";
-import { Modal, Button, Skeleton, message, notification } from "antd";
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Modal, Button, Skeleton } from "antd";
 import { HeartOutlined, CalendarOutlined } from "@ant-design/icons";
 import axios from "axios";
 import { motion } from "framer-motion";
 import notify from "@/lib/notify";
+import { hasSession, loginAddress, saves } from "@/lib/api";
+import PlanVisitModal from "@/components/PlanVisitModal";
 
 interface WikiActivity {
   id: string;
@@ -13,9 +16,13 @@ interface WikiActivity {
   description: string;
   imageUrl: string;
   type: string;
+  address?: string;
+  wikipediaUrl?: string | null;
+  website?: string | null;
 }
 
 interface ActivityModalProps {
+  city?: string;
   open: boolean;
   onClose: () => void;
   activity: WikiActivity;
@@ -25,6 +32,7 @@ interface ActivityModalProps {
 }
 
 const ActivityDrawer: React.FC<ActivityModalProps> = ({
+  city,
   open,
   onClose,
   activity,
@@ -34,9 +42,8 @@ const ActivityDrawer: React.FC<ActivityModalProps> = ({
 }) => {
   const [weather, setWeather] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    console.log(lat, lon);
-  }, [lat, lon]);
+  const [planning, setPlanning] = useState(false);
+  const router = useRouter();
 
   const fetchWeather = async () => {
     try {
@@ -46,7 +53,7 @@ const ActivityDrawer: React.FC<ActivityModalProps> = ({
       );
       setWeather(res.data.current_weather);
     } catch (err) {
-      message.error("Failed to fetch weather data.");
+      setWeather(null); // the rest of the window works without it
     }
   };
 
@@ -61,14 +68,17 @@ const ActivityDrawer: React.FC<ActivityModalProps> = ({
     }
   }, [open, lat, lon, showWeather]);
 
+  const signedIn = () => {
+    if (hasSession()) return true;
+    notify({ type: "error", message: "Please log in first" });
+    router.push(loginAddress());
+    return false;
+  };
+
   const handleAddToFavorites = async () => {
+    if (!signedIn()) return;
     try {
-      const token = localStorage.getItem("TOKEN_KEY");
-      if (!token) {
-        notify({ type: "error", message: "Authentication Error" });
-        return;
-      }
-      const saveData = {
+      await saves.add({
         activityId: activity.id,
         name: activity.name,
         description: activity.description,
@@ -76,25 +86,14 @@ const ActivityDrawer: React.FC<ActivityModalProps> = ({
         type: activity.type,
         latitude: lat,
         longitude: lon,
-      };
-      await axios.post(
-        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"}/api/saves`,
-        saveData,
-        { headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" } }
-      );
+      });
       notify({ type: "success", message: "Added to favorites!" });
     } catch (error) {
-      notify({ type: "error", message: "Error adding to favorites" });
+      const { status, message } = error as Error & { status?: number };
+      notify(status === 409
+        ? { type: "success", message: "Already in your favorites" }
+        : { type: "error", message });
     }
-  };
-
-  const handlePlanVisit = () => {
-    notification.open({
-      message: "📅 Planning Feature",
-      description: "Feature coming soon!",
-      onClick: () => console.log("Notification Clicked!"),
-    });
-    message.info("📅 Planning feature coming soon!");
   };
 
   const Content = (
@@ -120,8 +119,14 @@ const ActivityDrawer: React.FC<ActivityModalProps> = ({
       )}
 
       <p className="text-gray-700 leading-relaxed text-sm whitespace-pre-wrap">
-        {activity.description}
+        {activity.description || activity.address || `A mapped spot${city ? ` in ${city}` : ""}.`}
       </p>
+      {(activity.wikipediaUrl || activity.website) && (
+        <p className="flex gap-4 text-sm">
+          {activity.wikipediaUrl && <a className="text-blue-600 underline" href={activity.wikipediaUrl} target="_blank" rel="noreferrer">Read on Wikipedia</a>}
+          {/^https?:/.test(activity.website || "") && <a className="text-blue-600 underline" href={activity.website!} target="_blank" rel="noreferrer">Website</a>}
+        </p>
+      )}
 
       {weather && (
         <div className="bg-blue-50 p-4 rounded-lg border border-blue-100 text-blue-800 text-sm">
@@ -141,8 +146,8 @@ const ActivityDrawer: React.FC<ActivityModalProps> = ({
             height="220"
             loading="lazy"
             allowFullScreen
-            referrerPolicy="no-referrer-when-downgrade"
-            src={`https://maps.google.com/maps?q=${lat},${lon}&hl=es;&output=embed`}
+            title={`Map of ${activity.name}`}
+            src={`https://maps.google.com/maps?q=${lat},${lon}&hl=en&output=embed`}
           />
         </div>
       )}
@@ -163,7 +168,7 @@ const ActivityDrawer: React.FC<ActivityModalProps> = ({
             block
             type="primary"
             icon={<CalendarOutlined />}
-            onClick={handlePlanVisit}
+            onClick={() => signedIn() && setPlanning(true)}
           >
             Plan Visit
           </Button>
@@ -174,16 +179,13 @@ const ActivityDrawer: React.FC<ActivityModalProps> = ({
 
   return (
     <>
-      {open && (
-        <div className="fixed inset-0 z-40 backdrop-blur-sm bg-black/30 transition-opacity duration-300"></div>
-      )}
       <Modal
         open={open}
         onCancel={onClose}
         footer={null}
         centered
         width={700}
-        bodyStyle={{ maxHeight: "80vh", overflowY: "auto", padding: "24px" }}
+        styles={{ body: { maxHeight: "80vh", overflowY: "auto", padding: "8px" } }}
         className="rounded-3xl"
         title={
           <span className="text-2xl font-bold text-gray-800">{activity.name}</span>
@@ -191,6 +193,11 @@ const ActivityDrawer: React.FC<ActivityModalProps> = ({
       >
         {loading ? <Skeleton active paragraph={{ rows: 5 }} /> : Content}
       </Modal>
+      <PlanVisitModal
+        open={planning}
+        onClose={() => setPlanning(false)}
+        place={{ name: activity.name, notes: activity.description, location: activity.address || city }}
+      />
     </>
   );
 };

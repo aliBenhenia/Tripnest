@@ -4,17 +4,19 @@ import { useState } from "react"
 import { motion } from "framer-motion"
 import { X, MapPin } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { moroccanCities } from "@/lib/data"
+import { destinations } from "@/lib/data"
 import type { Trip, TripInput } from "@/lib/planner-api"
 
 type TripModalProps = {
   trip?: Trip | null
-  onSave: (data: TripInput) => void
+  destination?: string
+  onSave: (data: TripInput) => Promise<void> | void
   onClose: () => void
 }
 
-export default function TripModal({ trip, onSave, onClose }: TripModalProps) {
+export default function TripModal({ trip, destination, onSave, onClose }: TripModalProps) {
   const [showCityPicker, setShowCityPicker] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [formData, setFormData] = useState<{
     name: string
     checkIn: string
@@ -25,7 +27,7 @@ export default function TripModal({ trip, onSave, onClose }: TripModalProps) {
     name: trip?.name || "",
     checkIn: trip?.checkIn ? new Date(trip.checkIn).toISOString().split("T")[0] : "",
     checkOut: trip?.checkOut ? new Date(trip.checkOut).toISOString().split("T")[0] : "",
-    destinations: trip?.destinations || "",
+    destinations: trip?.destinations || destination || "",
     status: trip?.status || "planning",
   })
 
@@ -46,19 +48,21 @@ export default function TripModal({ trip, onSave, onClose }: TripModalProps) {
     setShowCityPicker(false)
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const tripData: TripInput = {
       ...formData,
       checkIn: formData.checkIn ? new Date(formData.checkIn).toISOString() : null,
       checkOut: formData.checkOut ? new Date(formData.checkOut).toISOString() : null,
     }
-    onSave(tripData)
+    setSaving(true)
+    await onSave(tripData)
+    setSaving(false)
   }
 
   return (
     <motion.div
-      className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+      className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-[60]"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -76,6 +80,7 @@ export default function TripModal({ trip, onSave, onClose }: TripModalProps) {
             </h3>
             <button
               onClick={onClose}
+              aria-label="Close"
               className="text-gray-400 hover:text-gray-600 p-2 rounded-full hover:bg-gray-100"
             >
               <X size={24} />
@@ -88,6 +93,7 @@ export default function TripModal({ trip, onSave, onClose }: TripModalProps) {
               <input
                 type="text"
                 name="name"
+                aria-label="Trip name"
                 value={formData.name}
                 onChange={handleChange}
                 placeholder="Summer in Morocco"
@@ -124,7 +130,7 @@ export default function TripModal({ trip, onSave, onClose }: TripModalProps) {
                     Add a destination
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {moroccanCities.map((city) => (
+                    {destinations.map((city) => (
                       <button
                         key={city.id}
                         type="button"
@@ -156,6 +162,7 @@ export default function TripModal({ trip, onSave, onClose }: TripModalProps) {
                 <input
                   type="date"
                   name="checkOut"
+                  min={formData.checkIn}
                   value={formData.checkOut}
                   onChange={handleChange}
                   className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
@@ -184,6 +191,7 @@ export default function TripModal({ trip, onSave, onClose }: TripModalProps) {
               </Button>
               <Button
                 type="submit"
+                disabled={saving}
                 className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
               >
                 {trip ? "Update Trip" : "Create Trip"}

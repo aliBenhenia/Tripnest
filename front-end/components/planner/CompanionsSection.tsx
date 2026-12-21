@@ -34,8 +34,8 @@ export default function CompanionsSection({
       else await onCreate(formData)
       resetForm()
       toast.success(editingCompanion ? "Companion updated" : "Companion added")
-    } catch {
-      toast.error("Could not save companion")
+    } catch (err) {
+      toast.error((err as Error).message)
     }
   }
 
@@ -128,12 +128,14 @@ export default function CompanionsSection({
                 <div className="flex space-x-1 flex-shrink-0">
                   <button
                     onClick={() => handleEdit(companion)}
+                          aria-label="Edit"
                     className="text-gray-500 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100"
                   >
                     <Edit size={18} />
                   </button>
                   <button
-                    onClick={() => onDelete(companion._id)}
+                    onClick={() => onDelete(companion._id).catch((err) => toast.error(err.message))}
+                          aria-label="Delete"
                     className="text-red-500 hover:text-red-700 p-2 rounded-full hover:bg-red-50"
                   >
                     <Trash2 size={18} />

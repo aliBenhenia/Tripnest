@@ -1,128 +1,77 @@
-const mongoose = require('mongoose');
 const express = require('express');
-const router = express.Router();
+const mongoose = require('mongoose');
 const { clearCacheByPrefix } = require('../utils/cache');
+const catchAsync = require('../utils/catchAsync');
+const pick = require('../utils/pick');
 
-// Trip Stop Schema
-const tripStopSchema = new mongoose.Schema({
-  name: { type: String, required: true },
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  description: { type: String, required: true },
-  images: [{ type: String }],
+const TripStop = mongoose.model('TripStop', new mongoose.Schema({
+  name: { type: String, required: true, trim: true, maxlength: 200 },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  description: { type: String, required: true, maxlength: 2000 },
+  images: [{ type: String, maxlength: 1000, match: [/^(https?:\/\/|\/)/, 'Images must be web addresses'] }],
   category: { type: String, enum: ['Sightseeing', 'Historical', 'Relaxation'], required: true },
   rating: { type: Number, default: 4.5, min: 0, max: 5 },
   duration: { type: Number, required: true, min: 0.5 }, // in hours
-  location: { type: String, required: true },
-  startDate: { type: Date, required: true }
-}, { timestamps: true });
+  location: { type: String, required: true, maxlength: 300 },
+  startDate: { type: Date, required: true },
+  position: { type: Number, default: 0 }, // the person's own order
+}, { timestamps: true }));
 
-const TripStop = mongoose.model('TripStop', tripStopSchema);
+const FIELDS = ['name', 'description', 'images', 'category', 'rating', 'duration', 'location', 'startDate'];
+const router = express.Router();
 
-// Invalidate the user's stops cache on any successful write
 router.use((req, res, next) => {
-  if (req.method !== 'GET' && req.user?.id) {
-    res.on('finish', () => {
-      if (res.statusCode < 400) {
-        clearCacheByPrefix(`stops:${req.user.id}:`);
-      }
-    });
+  if (req.method !== 'GET') {
+    res.on('finish', () => res.statusCode < 400 && clearCacheByPrefix(`stops:${req.user.id}:`));
   }
   next();
 });
 
-// Validate path params are valid MongoDB ObjectIds before hitting controllers
 router.param('id', (req, res, next, value) => {
-  if (!mongoose.Types.ObjectId.isValid(value)) {
-    return res.status(400).json({ message: `Invalid id: ${value}` });
-  }
+  if (!mongoose.isObjectIdOrHexString(value)) return res.status(400).json({ message: `Invalid id: ${value}` });
   next();
 });
 
-// Controller
-const tripController = {
-  // ✅ Only get trips for the logged-in user
-  getAllStops: async (req, res) => {
-    try {
-      const stops = await TripStop.find({ userId: req.user.id })
-        .populate('userId', 'name email');
-      res.json(stops);
-    } catch (error) {
-      res.status(500).json({ message: error.message });
-    }
-  },
+const mine = (req) => TripStop.findOne({ _id: req.params.id, userId: req.user.id });
+const missing = (res) => res.status(404).json({ message: 'Stop not found or not yours' });
 
-  // ✅ Get single stop but ensure it belongs to user
-  getStopById: async (req, res) => {
-    try {
-      const stop = await TripStop.findOne({ _id: req.params.id, userId: req.user.id })
-        .populate('userId', 'name email');
-      if (!stop) return res.status(404).json({ message: 'Stop not found' });
-      res.json(stop);
-    } catch (error) {
-      res.status(500).json({ message: error.message });
-    }
-  },
+router.get('/', catchAsync(async (req, res) => {
+  res.json(await TripStop.find({ userId: req.user.id }).sort({ position: 1, _id: 1 }));
+}));
 
-  createStop: async (req, res) => {
-    try {
-      const stop = new TripStop({
-        name: req.body.name,
-        userId: req.user.id, // ✅ Always from token
-        description: req.body.description,
-        images: req.body.images || [],
-        category: req.body.category,
-        rating: req.body.rating || 4.5,
-        duration: req.body.duration,
-        location: req.body.location,
-        startDate: req.body.startDate
-      });
+router.post('/', catchAsync(async (req, res) => {
+  const last = await TripStop.findOne({ userId: req.user.id }).sort({ position: -1 });
+  res.status(201).json(await TripStop.create({
+    ...pick(req.body, FIELDS), userId: req.user.id, position: (last?.position ?? 0) + 1,
+  }));
+}));
 
-      const newStop = await stop.save();
-      res.status(201).json(newStop);
-    } catch (error) {
-      res.status(400).json({ message: error.message });
-    }
-  },
-
-  updateStop: async (req, res) => {
-    try {
-      const stop = await TripStop.findOne({ _id: req.params.id, userId: req.user.id });
-      if (!stop) return res.status(404).json({ message: 'Stop not found or not yours' });
-
-      stop.name = req.body.name ?? stop.name;
-      stop.description = req.body.description ?? stop.description;
-      stop.images = req.body.images ?? stop.images;
-      stop.category = req.body.category ?? stop.category;
-      stop.rating = req.body.rating ?? stop.rating;
-      stop.duration = req.body.duration ?? stop.duration;
-      stop.location = req.body.location ?? stop.location;
-      stop.startDate = req.body.startDate ?? stop.startDate;
-
-      const updatedStop = await stop.save();
-      res.json(updatedStop);
-    } catch (error) {
-      res.status(400).json({ message: error.message });
-    }
-  },
-
-  deleteStop: async (req, res) => {
-    try {
-      const stop = await TripStop.findOne({ _id: req.params.id, userId: req.user.id });
-      if (!stop) return res.status(404).json({ message: 'Stop not found or not yours' });
-
-      await stop.deleteOne();
-      res.json({ message: 'Stop deleted successfully' });
-    } catch (error) {
-      res.status(500).json({ message: error.message });
-    }
+// Keeps the order after dragging: { ids: [first, second, ...] }
+router.put('/order', catchAsync(async (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((id) => mongoose.isObjectIdOrHexString(id)) : [];
+  if (ids.length) {
+    await TripStop.bulkWrite(ids.slice(0, 1000).map((id, position) => ({
+      updateOne: { filter: { _id: id, userId: req.user.id }, update: { position } },
+    })));
   }
-};
+  res.json({ message: 'Order saved' });
+}));
 
-// Routes
-router.get('/', tripController.getAllStops);
-router.get('/:id', tripController.getStopById);
-router.post('/', tripController.createStop);
-router.put('/:id', tripController.updateStop);
-router.delete('/:id', tripController.deleteStop);
+router.get('/:id', catchAsync(async (req, res) => {
+  const stop = await mine(req);
+  return stop ? res.json(stop) : missing(res);
+}));
+
+router.put('/:id', catchAsync(async (req, res) => {
+  const stop = await mine(req);
+  return stop ? res.json(await stop.set(pick(req.body, FIELDS)).save()) : missing(res);
+}));
+
+router.delete('/:id', catchAsync(async (req, res) => {
+  const stop = await mine(req);
+  if (!stop) return missing(res);
+  await stop.deleteOne();
+  return res.json({ message: 'Stop deleted successfully' });
+}));
 
 module.exports = router;

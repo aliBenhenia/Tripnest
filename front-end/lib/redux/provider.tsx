@@ -1,28 +1,19 @@
 'use client';
 
-import { Provider } from 'react-redux';
-import { store } from './store';
+import '@ant-design/v5-patch-for-react-19';
 import { ReactNode, useEffect } from 'react';
+import { Provider } from 'react-redux';
 import { initializeAuth } from './slices/authSlice';
-import { ToastContainer } from 'react-toastify';
+import { store } from './store';
+
+// What the server rendered with. Parts of the page that start later still begin from this.
+const serverState = store.getState();
+
 export function Providers({ children }: { children: ReactNode }) {
-  // Initialize auth state from localStorage when the app loads
+  // The session is kept in the browser: read it when the app opens.
   useEffect(() => {
     store.dispatch(initializeAuth());
   }, []);
-  const token = typeof window !== 'undefined' ? localStorage.getItem('TOKEN_KEY') : null;
-  useEffect(() => {
-    if (token) {
-      // fetch user profile and update Redux store 
-      
-      
-    }
-  }, [token]);
 
-  return(
-      <Provider store={store}>
-        <ToastContainer />
-        {children}
-      </Provider>
-   );
+  return <Provider store={store} serverState={serverState}>{children}</Provider>;
 }

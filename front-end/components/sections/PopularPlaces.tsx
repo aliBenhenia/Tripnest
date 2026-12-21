@@ -9,9 +9,7 @@ interface Place {
   name: string
   slug: string
   imageUrl: string
-  properties: number
-  rating?: number
-  location?: string
+  country: string
 }
 
 interface PopularPlacesProps {
@@ -21,13 +19,11 @@ interface PopularPlacesProps {
 }
 
 export function PopularPlaces({ places, isLoading, hideHeader = false }: PopularPlacesProps) {
-  const [scrollPosition, setScrollPosition] = useState(0)
   const [showLeftArrow, setShowLeftArrow] = useState(false)
   const [showRightArrow, setShowRightArrow] = useState(true)
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const container = e.currentTarget
-    setScrollPosition(container.scrollLeft)
     setShowLeftArrow(container.scrollLeft > 0)
     setShowRightArrow(
       container.scrollLeft < container.scrollWidth - container.clientWidth - 10
@@ -95,7 +91,7 @@ export function PopularPlaces({ places, isLoading, hideHeader = false }: Popular
                   <ChevronRight className="h-5 w-5" />
                 </Button>
               </div>
-              <Link href="/places">
+              <Link href="/explore">
                 <Button
                   variant="ghost"
                   className="text-sm sm:text-base text-gray-600 hover:text-black hover:bg-gray-50"
@@ -140,23 +136,8 @@ export function PopularPlaces({ places, isLoading, hideHeader = false }: Popular
                         </h3>
                         <div className="flex items-center text-white/90 text-[10px] sm:text-xs md:text-sm">
                           <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 md:h-4 md:w-4 mr-1 flex-shrink-0" />
-                          <span className="truncate">{place.location || 'Morocco'}</span>
+                          <span className="truncate">{place.country}</span>
                         </div>
-                      </div>
-                      <div className="flex flex-col items-end gap-1 sm:gap-1.5 md:gap-2 flex-shrink-0">
-                        <div className="bg-primary/90 backdrop-blur-sm px-2 sm:px-2.5 md:px-3.5 py-1 sm:py-1.5 rounded-full shadow-sm border border-white/10 hover:bg-primary/95 transition-colors">
-                          <span className="text-[10px] sm:text-[11px] md:text-sm font-medium tracking-wide whitespace-nowrap text-white">
-                            {place.properties.toLocaleString()} {place.properties === 1 ? 'property' : 'properties'}
-                          </span>
-                        </div>
-                        {place.rating && (
-                          <div className="flex items-center bg-white/90 backdrop-blur-sm px-2 sm:px-2.5 md:px-3.5 py-1 sm:py-1.5 rounded-full shadow-sm hover:bg-white/95 transition-colors">
-                            <span className="text-yellow-500 text-[10px] sm:text-[11px] md:text-sm">★</span>
-                            <span className="ml-0.5 sm:ml-1 text-[10px] sm:text-[11px] md:text-sm font-medium">
-                              {place.rating.toFixed(1)}
-                            </span>
-                          </div>
-                        )}
                       </div>
                     </div>
                   </div>

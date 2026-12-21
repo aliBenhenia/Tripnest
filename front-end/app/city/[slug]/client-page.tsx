@@ -5,23 +5,20 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
-  Maximize2,
   MapPin,
-  Star,
   Volleyball,
   RotateCw,
   Loader2,
 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import BottomNavigation from "@/components/bottom-navigation"
 import ActivityDrawer from "@/components/ActivityDrawer"
 
 /* ========================================================================== */
 /*  Categories                                                                */
 /* ========================================================================== */
 
-export const categories = [
+const categories = [
   { id: 1, name: "Beach", icon: "/beach.png" },
   { id: 2, name: "Photography", icon: "/camera.png" },
   { id: 3, name: "Tour", icon: "/earth.png" },
@@ -198,6 +195,13 @@ async function geocodeViaWikipedia(query: string, signal?: AbortSignal): Promise
   }
   return null
 }
+
+const knownPosition = (city: { name: string; lat: number; lon: number }): GeoCity => ({
+  name: city.name,
+  lat: city.lat,
+  lon: city.lon,
+  bbox: [city.lat - 0.07, city.lon - 0.07, city.lat + 0.07, city.lon + 0.07],
+})
 
 async function geocodeCity(city: string, country?: string, signal?: AbortSignal) {
   const query = country ? `${city}, ${country}` : city
@@ -551,7 +555,11 @@ export default function ClientCityPage({ city }: { city: any }) {
       setError(null)
 
       try {
-        const geo = await geocodeCity(city.name, city.country, signal)
+        // Our own cities come with their position; only others have to be looked up.
+        const geo =
+          typeof city.lat === "number"
+            ? knownPosition(city)
+            : await geocodeCity(city.name, city.country, signal)
         if (signal.aborted) return
 
         if (!geo) {
@@ -630,12 +638,9 @@ export default function ClientCityPage({ city }: { city: any }) {
     <div className="w-full mx-auto bg-white min-h-screen pb-16 md:pb-0 md:max-w-none">
       {/* Header image slider */}
       <div className="relative h-[240px] md:h-[400px] lg:h-[500px] w-full">
-        <Link href="/" className="absolute top-4 left-4 z-10 bg-white/30 backdrop-blur-sm p-2 rounded-full">
+        <Link href="/" aria-label="Back" className="absolute top-4 left-4 z-10 bg-white/30 backdrop-blur-sm p-2 rounded-full">
           <ArrowLeft className="h-5 w-5 text-white" />
         </Link>
-        <div className="absolute right-4 bottom-4 z-10 bg-white/30 backdrop-blur-sm p-2 rounded-full">
-          <Maximize2 className="h-5 w-5 text-white" />
-        </div>
         <div className="relative h-full w-full overflow-hidden">
           <div
             className="flex h-full transition-transform duration-300 ease-in-out"
@@ -856,10 +861,6 @@ export default function ClientCityPage({ city }: { city: any }) {
                           <MapPin className="w-4 h-4 mr-1" />
                           <span className="text-sm">{activity.distanceKm} km from centre</span>
                         </div>
-                        <div className="flex items-center">
-                          <Star className="w-4 h-4 text-yellow-400 fill-current" />
-                          <span className="ml-1 text-sm">4.8</span>
-                        </div>
                       </div>
                     </div>
                   </div>
@@ -895,10 +896,6 @@ export default function ClientCityPage({ city }: { city: any }) {
                         <MapPin className="w-5 h-5 mr-1" />
                         <span className="text-sm">{activity.distanceKm} km from centre</span>
                       </div>
-                      <div className="flex items-center">
-                        <Star className="w-5 h-5 text-yellow-400 fill-current" />
-                        <span className="ml-1 text-sm">4.8</span>
-                      </div>
                     </div>
                   </div>
                 </div>
@@ -912,13 +909,12 @@ export default function ClientCityPage({ city }: { city: any }) {
         <ActivityDrawer
           open={drawerOpen}
           activity={selectedActivity}
+          city={cityName}
           onClose={closeActivityDrawer}
           lat={selectedActivity.lat ?? cityPosition?.lat}
           lon={selectedActivity.lon ?? cityPosition?.lng}
         />
       )}
-
-      <BottomNavigation />
     </div>
   )
 }

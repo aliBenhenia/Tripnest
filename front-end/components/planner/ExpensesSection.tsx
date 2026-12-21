@@ -54,8 +54,8 @@ export default function ExpensesSection({
       else await onCreate(expenseData)
       resetForm()
       toast.success(editingExpense ? "Expense updated" : "Expense added")
-    } catch {
-      toast.error("Could not save expense")
+    } catch (err) {
+      toast.error((err as Error).message)
     }
   }
 
@@ -134,7 +134,7 @@ export default function ExpensesSection({
             />
             <input
               type="text"
-              placeholder="Description"
+              placeholder="Description (optional)"
               className="px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -169,9 +169,11 @@ export default function ExpensesSection({
                   <div>
                     <div className="flex items-center gap-2">
                       <h4 className="font-semibold text-gray-900">{expense.category}</h4>
-                      <span className="text-xs px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full">
-                        {expense.description}
-                      </span>
+                      {expense.description && (
+                        <span className="text-xs px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full">
+                          {expense.description}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -182,12 +184,14 @@ export default function ExpensesSection({
                   <div className="flex space-x-1">
                     <button
                       onClick={() => handleEdit(expense)}
+                          aria-label="Edit"
                       className="text-gray-500 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100"
                     >
                       <Edit size={18} />
                     </button>
                     <button
-                      onClick={() => onDelete(expense._id)}
+                      onClick={() => onDelete(expense._id).catch((err) => toast.error(err.message))}
+                          aria-label="Delete"
                       className="text-red-500 hover:text-red-700 p-2 rounded-full hover:bg-red-50"
                     >
                       <Trash2 size={18} />

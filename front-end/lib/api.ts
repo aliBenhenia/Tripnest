@@ -1,114 +1,52 @@
-/**
- * API utility for making authenticated requests to the backend using Axios
- */
+/** Requests to the backend, with the signed-in person's token. */
+import axios from 'axios';
 
-import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
-
-// Base API URL
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
-
-// Token key in localStorage (must match authSlice/planner/trips pages)
+const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 const TOKEN_KEY = 'TOKEN_KEY';
 
-// Create axios instance with default config
-const axiosInstance: AxiosInstance = axios.create({
-  baseURL: API_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-  timeout: 10000, // 10 seconds timeout
+export const hasSession = () => typeof window !== 'undefined' && !!localStorage.getItem(TOKEN_KEY);
+
+export const loginAddress = () =>
+  `/auth/login?returnUrl=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+
+const api = axios.create({ baseURL: `${API_URL}/api`, timeout: 20000 });
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
 });
 
-// Request interceptor for adding auth token
-axiosInstance.interceptors.request.use(
-  (config) => {
-    // Get token from localStorage if in browser environment
-    if (typeof window !== 'undefined') {
-      const token = localStorage.getItem(TOKEN_KEY);
-      if (token && config.headers) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-    }
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
-
-// Response interceptor for handling errors
-axiosInstance.interceptors.response.use(
+api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const message = error.response?.data?.message || 'API request failed';
-    return Promise.reject(new Error(message));
-  }
+    if (error.response?.status === 401) localStorage.removeItem(TOKEN_KEY);
+    return Promise.reject(
+      Object.assign(new Error(error.response?.data?.message || 'The site could not be reached. Please try again.'), {
+        status: error.response?.status,
+      }),
+    );
+  },
 );
 
-// Generic function with axios for API requests
-export async function fetchWithAuth<T>(
-  endpoint: string,
-  options: AxiosRequestConfig = {}
-): Promise<T> {
-  try {
-    const response: AxiosResponse<T> = await axiosInstance({
-      url: endpoint,
-      ...options,
-    });
-    return response.data;
-  } catch (error) {
-    throw error;
-  }
+export interface SavedPlace {
+  _id: string;
+  activityId: string;
+  name?: string;
+  description?: string;
+  imageUrl?: string;
+  type?: string;
+  latitude?: number;
+  longitude?: number;
+  createdAt: string;
 }
 
-// API methods
-export const api = {
-  // Auth related endpoints
-  auth: {
-    signup: (userData: { name: string; email: string; password: string }) =>
-      fetchWithAuth('/api/auth/register', {
-        method: 'POST',
-        data: userData,
-      }),
-    login: (credentials: { email: string; password: string }) =>
-      fetchWithAuth('/api/auth/login', {
-        method: 'POST',
-        data: credentials,
-      }),
-  },
+export type PlaceInput = Omit<SavedPlace, '_id' | 'createdAt'>;
 
-  // User related endpoints
-  user: {
-    getProfile: () => fetchWithAuth('/api/users/profile', { method: 'GET' }),
-    checkEmail: (email: string) =>
-      fetchWithAuth('/api/users/check-email', {
-        method: 'POST',
-        data: { email },
-      }),
-    updateProfile: (userData: any) =>
-      fetchWithAuth('/api/users/update', {
-        method: 'PATCH',
-        data: userData,
-      }),
-  },
-
-  // Trips (planner) related endpoints
-  trips: {
-    getAll: () => fetchWithAuth('/api/planner/trips', { method: 'GET' }),
-    getById: (id: string) => fetchWithAuth(`/api/planner/trips/${id}`, { method: 'GET' }),
-    create: (tripData: any) =>
-      fetchWithAuth('/api/planner/trips', {
-        method: 'POST',
-        data: tripData,
-      }),
-    update: (id: string, tripData: any) =>
-      fetchWithAuth(`/api/planner/trips/${id}`, {
-        method: 'PUT',
-        data: tripData,
-      }),
-    remove: (id: string) =>
-      fetchWithAuth(`/api/planner/trips/${id}`, { method: 'DELETE' }),
-  },
+export const saves = {
+  list: async () => (await api.get<SavedPlace[]>('/saves')).data,
+  add: async (place: PlaceInput) => (await api.post<SavedPlace>('/saves', place)).data,
+  remove: async (id: string) => void (await api.delete(`/saves/${id}`)),
 };
 
 export default api;

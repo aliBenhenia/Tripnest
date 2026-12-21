@@ -32,8 +32,8 @@ export default function DocumentsSection({
       await onCreate({ ...formData, date: new Date().toISOString() })
       resetForm()
       toast.success("Document added")
-    } catch {
-      toast.error("Could not add document")
+    } catch (err) {
+      toast.error((err as Error).message)
     }
   }
 
@@ -126,7 +126,8 @@ export default function DocumentsSection({
                   </div>
                 </div>
                 <button
-                  onClick={() => onDelete(doc._id)}
+                  onClick={() => onDelete(doc._id).catch((err) => toast.error(err.message))}
+                          aria-label="Delete"
                   className="text-red-500 hover:text-red-700 p-2 rounded-full hover:bg-red-50 flex-shrink-0"
                 >
                   <Trash2 size={18} />

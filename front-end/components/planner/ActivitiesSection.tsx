@@ -46,8 +46,8 @@ export default function ActivitiesSection({
       else await onCreate(activityData)
       resetForm()
       toast.success(editingActivity ? "Activity updated" : "Activity added")
-    } catch {
-      toast.error("Could not save activity")
+    } catch (err) {
+      toast.error((err as Error).message)
     }
   }
 
@@ -130,7 +130,7 @@ export default function ActivitiesSection({
               value={formData.day}
               onChange={(e) => setFormData({ ...formData, day: e.target.value })}
             >
-              {Array.from({ length: Math.max(totalDays, 1) }).map((_, i) => (
+              {Array.from({ length: Math.max(totalDays, Number(formData.day) || 1) }).map((_, i) => (
                 <option key={i + 1} value={i + 1}>
                   Day {i + 1}
                 </option>
@@ -170,7 +170,7 @@ export default function ActivitiesSection({
               </div>
               <div className="space-y-3">
                 <AnimatePresence>
-                  {dayActivities.map((activity) => (
+                  {[...dayActivities].sort((a, b) => a.time.localeCompare(b.time)).map((activity) => (
                     <motion.div
                       key={activity._id}
                       className="p-5 border border-gray-200 rounded-xl bg-white hover:shadow-md transition-shadow"
@@ -201,12 +201,14 @@ export default function ActivitiesSection({
                         <div className="flex space-x-1 flex-shrink-0">
                           <button
                             onClick={() => handleEdit(activity)}
+                          aria-label="Edit"
                             className="text-gray-500 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100"
                           >
                             <Edit size={18} />
                           </button>
                           <button
-                            onClick={() => onDelete(activity._id)}
+                            onClick={() => onDelete(activity._id).catch((err) => toast.error(err.message))}
+                          aria-label="Delete"
                             className="text-red-500 hover:text-red-700 p-2 rounded-full hover:bg-red-50"
                           >
                             <Trash2 size={18} />

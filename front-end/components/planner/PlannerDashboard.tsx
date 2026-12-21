@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Search, MapPin, CheckCircle, Calendar, Route, Plane, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -38,6 +38,16 @@ export default function PlannerDashboard({
 }: PlannerDashboardProps) {
   const [showModal, setShowModal] = useState(false)
   const [editingTrip, setEditingTrip] = useState<Trip | null>(null)
+  const [destination, setDestination] = useState("")
+
+  // /planner?new=1&destination=Fes opens the form, already filled in
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (!params.get("new")) return
+    setDestination(params.get("destination") || "")
+    setShowModal(true)
+    window.history.replaceState(null, "", "/planner")
+  }, [])
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<TripStatus | "all">("all")
 
@@ -61,6 +71,7 @@ export default function PlannerDashboard({
   } as Record<"total" | "confirmed" | "planning" | "progress", number>
 
   const openCreate = () => {
+    setDestination("")
     setEditingTrip(null)
     setShowModal(true)
   }
@@ -222,6 +233,7 @@ export default function PlannerDashboard({
       <AnimatePresence>
         {(showModal || editingTrip) && (
           <TripModal
+          destination={destination}
             trip={editingTrip}
             onSave={handleSaveTrip}
             onClose={() => {

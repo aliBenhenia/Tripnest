@@ -1,16 +1,22 @@
 const mongoose = require('mongoose');
+const { mongoUri } = require('./env');
 
-const mongo_url = process.env.MONGO_URI;
+// Values from a request can never be read as query operators ({ "$ne": null }).
+mongoose.set('sanitizeFilter', true);
 
-const connectDB = async () => {
-  try {
-    const conn = await mongoose.connect(mongo_url);
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
-    return conn;
-  } catch (error) {
-    console.error(`MongoDB Connection Error: ${error.message}`);
-    throw error;
-  }
+let connecting = null;
+
+/** Connects once per server instance; a failed attempt is retried by the next request. */
+const connectDB = () => {
+  if (mongoose.connection.readyState === 1) return Promise.resolve();
+  connecting ??= mongoose
+    .connect(mongoUri, {
+      dbName: /^mongodb(?:\+srv)?:\/\/[^/]+\/([^?]+)/.exec(mongoUri)?.[1] || 'tripnest',
+      serverSelectionTimeoutMS: 10000,
+      maxPoolSize: 5,
+    })
+    .finally(() => { connecting = null; });
+  return connecting;
 };
 
 module.exports = connectDB;

@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"
+const API_URL = process.env.NEXT_PUBLIC_API_URL || ''
 
 export type TripStatus = "planning" | "confirmed" | "in-progress"
 
@@ -81,7 +81,7 @@ export type ActivityInput = Partial<
 >
 
 export interface UserProfile {
-  name?: string
+  username?: string
   email?: string
   avatar?: string
 }
@@ -101,8 +101,14 @@ const apiService = {
     if (data) {
       options.body = JSON.stringify(data)
     }
-    const response = await fetch(`${API_URL}/api/planner${endpoint}`, options)
+    const response = await fetch(`${API_URL}/api/planner${endpoint}`, options).catch(() => {
+      throw new Error("The site could not be reached. Please try again.")
+    })
     const body = await response.json().catch(() => null)
+    if (response.status === 401) {
+      localStorage.removeItem("TOKEN_KEY")
+      window.location.href = `/auth/login?returnUrl=${encodeURIComponent(window.location.pathname)}`
+    }
     if (!response.ok) {
       throw new Error(body?.message || `Request failed with status ${response.status}`)
     }
@@ -179,14 +185,4 @@ export async function fetchUserProfile(): Promise<UserProfile> {
   if (!res.ok) throw new Error("Failed to fetch profile")
   const data = await res.json()
   return data.data?.user || {}
-}
-
-export function resolveAvatar(avatar?: string, name?: string): string {
-  if (avatar && avatar !== "default-avatar.png") {
-    return avatar.startsWith("/") ? `${API_URL}${avatar}` : avatar
-  }
-  if (name) {
-    return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random`
-  }
-  return "/images/default-avatar.png"
 }

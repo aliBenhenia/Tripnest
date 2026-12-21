@@ -13,9 +13,9 @@ function errHandler(err, req, res, next) {
       .map((e) => e.message)
       .join(', ');
   } else if (err.code === 11000) {
-    statusCode = 400;
+    statusCode = 409;
     const field = Object.keys(err.keyPattern || {})[0] || 'field';
-    message = `Duplicate value for field: ${field}`;
+    message = `This ${field} is already in use.`;
   } else if (err.name === 'MulterError') {
     statusCode = 400;
     message = err.message;
@@ -28,6 +28,8 @@ function errHandler(err, req, res, next) {
     console.error('Server error:', err);
   }
 
+  // Details of a server fault stay in the log.
+  if (statusCode >= 500) message = 'Something went wrong on our side. Please try again.';
   res.status(statusCode).json({ message });
 }
 

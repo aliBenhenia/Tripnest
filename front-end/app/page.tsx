@@ -4,6 +4,7 @@
 import dynamic from 'next/dynamic'
 import { useState, useEffect } from 'react'
 import { Header } from "@/components/Header"
+import { avatarUrl } from "@/lib/avatar"
 // import { SearchBar } from "@/components/SearchBar"
 import { useSearch } from "@/hooks/useSearch"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
@@ -15,9 +16,7 @@ import { Footer } from "@/components/Footer"
 import { motion } from "framer-motion"
 import useAuthRedux from "@/hooks/useAuthRedux"
 import { useRouter } from "next/navigation"
-import toast from "react-hot-toast"
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
 const SearchBar = dynamic(() => import('@/components/SearchBar').then(mod => mod.SearchBar), {
   loading: () => (
@@ -31,17 +30,6 @@ const SearchBar = dynamic(() => import('@/components/SearchBar').then(mod => mod
     </div>
   )
 })
-// Generate stable ratings based on city name
-const getStableRating = (name: string) => {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = ((hash << 5) - hash) + name.charCodeAt(i);
-    hash = hash & hash;
-  }
-  // Generate a rating between 4.5 and 5.0 based on hash
-  return 4.5 + (Math.abs(hash) % 50) / 100;
-}
-
 // Featured destinations for hero section
 const FEATURED_DESTINATIONS = [
   {
@@ -56,7 +44,7 @@ const FEATURED_DESTINATIONS = [
   },
   {
     name: "Fes",
-    description: "Discover the world's oldest medieval medina",
+    description: "Get lost in one of the world's largest car-free medinas",
     image: "/images/fes.jpg"
   },
   {
@@ -114,13 +102,6 @@ export default function Home() {
     preloadImages();
   }, []);
 
-  // Process cities with stable ratings
-  const processedCities = cities.map(city => ({
-    ...city,
-    rating: getStableRating(city.name),
-    location: `${city.name} Region, Morocco`
-  }));
-
   // Auto-rotate featured destinations
   useEffect(() => {
     // Only start the rotation after images are preloaded
@@ -149,10 +130,8 @@ export default function Home() {
     <div className="w-full mx-auto bg-white min-h-screen md:max-w-none ">
       <ErrorBoundary>
         <Header 
-          username={authUser?.name || 'Traveler'}
-          avatarUrl={authUser?.avatar && authUser?.avatar !== 'default-avatar.png'
-            ? `${API_URL}${authUser.avatar}`
-            : undefined}
+          username={authUser?.username}
+          avatarUrl={avatarUrl(authUser?.avatar, authUser?.username)}
         />
 
         {/* Hero Section */}
@@ -214,8 +193,8 @@ export default function Home() {
                 <Button onClick={() => router.push('/explore')} className="bg-white text-black hover:bg-white/90 font-medium rounded-full px-4 sm:px-6 py-6 text-base sm:text-lg w-full">
                   Explore Cities
                 </Button>
-                <Button onClick={() => router.push('/explore')} variant="outline" className="border-white border-2 text-black rounded-full px-4 sm:px-6 py-6 text-base sm:text-lg w-full transition-colors">
-                  View Experiences
+                <Button onClick={() => router.push('/toolkit')} variant="outline" className="border-white border-2 text-black rounded-full px-4 sm:px-6 py-6 text-base sm:text-lg w-full transition-colors">
+                  Travel Toolkit
                 </Button>
               </motion.div>
             </ClientOnly>
@@ -251,7 +230,7 @@ export default function Home() {
                 )}
               </h2>
               <p className="mt-1 text-sm sm:text-base text-gray-600">
-                Explore Morocco's most beloved destinations
+                Moroccan cities first, then favourites around the world
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -303,7 +282,7 @@ export default function Home() {
               transition={{ duration: 0.5, delay: 0.2 }}
             >
               <PopularPlaces 
-                places={processedCities}
+                places={cities}
                 isLoading={isLoading}
                 hideHeader={true}
               />
@@ -323,12 +302,12 @@ export default function Home() {
               className="max-w-5xl mx-auto bg-primary/10 rounded-2xl p-8 md:p-12 text-center"
             >
               <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-4">Ready to Experience Morocco?</h2>
-              <p className="text-gray-600 mb-8 max-w-2xl mx-auto">Plan your perfect trip with our expert recommendations and personalized itineraries</p>
+              <p className="text-gray-600 mb-8 max-w-2xl mx-auto">Build your itinerary day by day, with packing list, budget, companions and documents in one place</p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Link href="/planner">
                 <Button className="bg-primary hover:bg-primary/90 text-white px-6 py-2">Start Planning</Button>
                 </Link>
-                <Button onClick={() => toast('Contact an expert is coming soon')} variant="outline" className="border-primary text-primary hover:bg-primary/5">Contact an Expert</Button>
+                <Button onClick={() => router.push('/toolkit?tool=guide')} variant="outline" className="border-primary text-primary hover:bg-primary/5">Read the Travel Guide</Button>
               </div>
             </motion.div>
           </ClientOnly>

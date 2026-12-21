@@ -1,23 +1,17 @@
-import { moroccanCities } from "@/lib/data"
+import { destinations as cities } from "@/lib/data"
 
-export const DEFAULT_TRIP_IMAGE = "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=800&q=80"
+const DEFAULT_TRIP_IMAGE = "/images/marrakech.jpg"
 
 // Match a trip's destination string to a city image from local data
 export function getTripImage(destinations?: string): string {
   if (!destinations) return DEFAULT_TRIP_IMAGE
 
   const dest = destinations.toLowerCase()
-  const match = moroccanCities.find((city) =>
+  const match = cities.find((city) =>
     dest.includes(city.name.toLowerCase())
   )
 
   return match?.imageUrl || DEFAULT_TRIP_IMAGE
-}
-
-// Extract the first destination name for badging / labels
-export function getFirstDestination(destinations?: string): string {
-  if (!destinations) return "Trip"
-  return destinations.split(",")[0].trim()
 }
 
 export function formatDate(date?: string | Date | null): string {
@@ -51,7 +45,7 @@ export function tripLengthInDays(checkIn?: string | Date | null, checkOut?: stri
   const start = new Date(checkIn)
   const end = new Date(checkOut)
   const diff = Math.abs(end.getTime() - start.getTime())
-  return Math.max(1, Math.round(diff / 86400000))
+  return Math.round(diff / 86400000) + 1 // the first and the last day both count
 }
 
 export function formatCurrency(amount: number): string {

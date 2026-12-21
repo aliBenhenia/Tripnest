@@ -10,14 +10,14 @@ import {
   CloudSun, 
   Mic
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import toast from 'react-hot-toast';
 
 export default function TripPlannerButton() {
   const [open, setOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     const checkMobile = () => {
@@ -40,43 +40,42 @@ export default function TripPlannerButton() {
       icon: <Map size={18} className="text-blue-500" />,
       title: 'Trip Planner',
       desc: 'Plan trips, stops, packing and expenses',
-      path: '/planner',
-      comingSoon: false
+      path: '/planner'
     },
     {
       key: 'guide',
       icon: <BookOpen size={18} className="text-pink-500" />,
       title: 'Travel Guide',
       desc: 'Local tips and information',
-      comingSoon: true
+      path: '/toolkit?tool=guide'
     },
     {
       key: 'bus',
       icon: <Bus size={18} className="text-teal-500" />,
-      title: 'Bus Schedules',
-      desc: 'Track buses in real-time',
-      comingSoon: true
+      title: 'Bus & Train',
+      desc: 'Official timetables and tickets',
+      path: '/toolkit?tool=transport'
     },
     {
       key: 'currency',
       icon: <Wallet size={18} className="text-orange-500" />,
       title: 'Currency Converter',
       desc: 'Convert currencies easily',
-      comingSoon: true
+      path: '/toolkit?tool=currency'
     },
     {
       key: 'weather',
       icon: <CloudSun size={18} className="text-yellow-500" />,
-      title: 'Weather Planner',
-      desc: 'Plan trips with weather insights',
-      comingSoon: true
+      title: 'Weather',
+      desc: 'Seven-day forecast for your city',
+      path: '/toolkit?tool=weather'
     },
     {
       key: 'phrasebook',
       icon: <Mic size={18} className="text-indigo-500" />,
       title: 'Phrasebook',
-      desc: 'Common phrases in local languages',
-      comingSoon: true
+      desc: 'Everyday Darija, the Arabic of Morocco',
+      path: '/toolkit?tool=phrases'
     }
   ];
 
@@ -88,13 +87,9 @@ export default function TripPlannerButton() {
     return matchesSearch;
   });
 
-  const handleClick = (opt) => {
+  const handleClick = (opt: { path: string }) => {
     setOpen(false);
-    if (opt.comingSoon) {
-      toast(`${opt.title} is coming soon`);
-    } else if (opt.path) {
-      router.push(opt.path);
-    }
+    router.push(opt.path);
   };
 
   const content = (
@@ -136,9 +131,7 @@ export default function TripPlannerButton() {
                 >
                   <Button
                     onClick={() => handleClick(opt)}
-                    className={`flex items-center gap-3 h-auto py-3 px-4 rounded-lg transition-all hover:bg-gray-50 w-full text-left ${
-                      !opt.comingSoon ? 'border-l-4 border-l-blue-500 bg-blue-50 hover:bg-blue-100' : ''
-                    }`}
+                    className="flex items-center gap-3 !h-auto !py-3 px-4 rounded-lg transition-all hover:bg-gray-50 w-full text-left"
                   >
                     <div className="flex-shrink-0">
                       {opt.icon}
@@ -146,11 +139,6 @@ export default function TripPlannerButton() {
                     <div className="flex-1 min-w-0">
                       <div className="font-medium text-gray-800 truncate">
                         {opt.title}
-                        {opt.comingSoon && (
-                          <span className="ml-2 px-2 py-0.5 bg-gray-100 text-gray-500 text-xs rounded-full">
-                            Coming soon
-                          </span>
-                        )}
                       </div>
                       <div className="text-xs text-gray-500 truncate">{opt.desc}</div>
                     </div>
@@ -176,64 +164,53 @@ export default function TripPlannerButton() {
           <span>{filteredOptions.length} tool{filteredOptions.length === 1 ? '' : 's'}</span>
           <span className="flex items-center gap-1">
             <Map size={12} />
-            Trip Planner is live
+            For your trip to Morocco
           </span>
         </div>
       </div>
     </div>
   );
 
+  // It would only cover the forms there, or the toolkit itself.
+  if (/^\/(auth|toolkit)/.test(pathname)) return null;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 50 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.6, ease: 'easeOut' }}
-      className={`fixed z-50 ${isMobile ? 'bottom-16 left-1/2 transform -translate-x-1/2' : 'bottom-6 right-6'}`}
+      className={`fixed z-[44] ${isMobile ? 'bottom-20 right-4' : 'bottom-6 right-6'}`}
     >
       <Popover
         content={content}
         trigger="click"
         open={open}
         onOpenChange={handleOpenChange}
-        placement={isMobile ? "top" : "topLeft"}
-        overlayInnerStyle={{
-          borderRadius: '12px',
-          padding: 0,
-          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-        }}
+        placement={isMobile ? "topRight" : "topLeft"}
+        styles={{ body: { borderRadius: 12, padding: 0 } }}
       >
         <Tooltip
           title="Travel Toolkit"
           placement={isMobile ? "top" : "left"}
           mouseEnterDelay={0.2}
         >
-          <motion.div
-            className="relative"
-            animate={{
-              scale: [1, 1.05, 1],
-              borderRadius: ['50%', '40%', '50%'],
-            }}
-            transition={{
-              duration: 2.5,
-              repeat: Infinity,
-              ease: 'easeInOut',
-            }}
-          >
-            <div className="absolute -inset-1 rounded-full bg-gradient-to-r from-blue-500 to-cyan-400 opacity-20 blur-xl animate-pulse" />
+          <div className="relative">
+            <div className="absolute -inset-1 rounded-full bg-gradient-to-r from-blue-500 to-cyan-400 opacity-20 blur-xl" />
             <Button
               shape="circle"
               size="large"
               icon={<Globe size={22} />}
+              aria-label="Travel Toolkit"
               className="relative shadow-xl hover:shadow-2xl transition-all duration-300 backdrop-blur-md border border-white/20"
               style={{
                 background: 'linear-gradient(135deg, #1890ff 0%, #13c2c2 100%)',
                 borderColor: '#1890ff',
                 color: '#fff',
-                width: isMobile ? '56px' : '64px',
-                height: isMobile ? '56px' : '64px',
+                width: isMobile ? '48px' : '64px',
+                height: isMobile ? '48px' : '64px',
               }}
             />
-          </motion.div>
+          </div>
         </Tooltip>
       </Popover>
     </motion.div>

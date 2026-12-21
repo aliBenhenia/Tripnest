@@ -1,151 +1,65 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+const env = require('../config/env');
 const User = require('../models/User');
 const AppError = require('../utils/AppError');
 const catchAsync = require('../utils/catchAsync');
 
-// Generate tokens
-const generateTokens = (userId) => {
-  // Fetch JWT secret from environment variables
-  const jwtSecret = process.env.JWT_SECRET;
-  console.log("=====> ",jwtSecret);
-  const jwtExpiresIn = process.env.JWT_EXPIRES_IN || '1d';  // Default expiration to 1 day if not provided
+const text = (value) => (typeof value === 'string' ? value : '');
 
-  // Generate access token using the JWT secret
-  const accessToken = jwt.sign({ id: userId }, jwtSecret, {
-    expiresIn: jwtExpiresIn  // Expiration from env variable
-  });
-
-  // Generate refresh token using a different secret for security (can also be in the environment variables)
-  const refreshToken = jwt.sign({ id: userId }, process.env.JWT_REFRESH_SECRET || 'yourDefaultRefreshTokenSecret', {
-    expiresIn: '7d'  // 7 days expiration for refresh token
-  });
-
+/** New access and refresh tokens; the refresh token is remembered so it works only once. */
+const issueTokens = async (user) => {
+  const accessToken = jwt.sign({ id: user.id }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
+  const refreshToken = jwt.sign({ id: user.id, jti: crypto.randomUUID() }, env.jwtRefreshSecret, { expiresIn: '30d' });
+  await User.updateOne({ _id: user.id }, { refreshToken });
   return { accessToken, refreshToken };
 };
 
-// Register new user
-exports.register = catchAsync(async (req, res, next) => {
-  const { username, email, password } = req.body;
-  console.log(req.body);
-  
+exports.register = catchAsync(async (req, res) => {
+  const username = text(req.body.username).trim();
+  const email = text(req.body.email).trim().toLowerCase();
+  const password = text(req.body.password);
 
-  // Check if user already exists
-  const existingUser = await User.findOne({ $or: [{ email }, { username }] });
-  console.log("user,ddddd");
-  if (existingUser) {
-    return next(new AppError('Email or username already exists', 400));
-  }
+  if (await User.exists({ email })) throw new AppError('This email is already registered. Please log in instead.', 409);
+  if (await User.exists({ username })) throw new AppError('This username is already taken.', 409);
 
-  // Create new user
-  const user = await User.create({
-    username,
-    email,
-    password
-  });
-
-  // Generate tokens
-  const { accessToken, refreshToken } = generateTokens(user._id);
-
-  // Update user's refresh token
-  user.refreshToken = refreshToken;
-  await user.save({ validateBeforeSave: false });
-
-  // Remove password from output
-  user.password = undefined;
-
-  res.status(201).json({
-    status: 'success',
-    data: {
-      user,
-      accessToken,
-      refreshToken
-    }
-  });
+  const user = await User.create({ username, email, password });
+  const tokens = await issueTokens(user);
+  res.status(201).json({ status: 'success', data: { user, ...tokens } });
 });
 
-// Login user
-exports.login = catchAsync(async (req, res, next) => {
-  const { email, password } = req.body;
+exports.login = catchAsync(async (req, res) => {
+  const email = text(req.body.email).trim().toLowerCase();
+  const password = text(req.body.password);
+  if (!email || !password) throw new AppError('Please provide email and password', 400);
 
-  // Check if email and password exist
-  if (!email || !password) {
-    return next(new AppError('Please provide email and password', 400));
-  }
-
-  // Check if user exists & password is correct
   const user = await User.findOne({ email }).select('+password');
-  if (!user || !(await user.comparePassword(password))) {
-    return next(new AppError('Incorrect email or password', 401));
-  }
+  if (!user || !(await user.comparePassword(password))) throw new AppError('Incorrect email or password', 401);
 
-  // Generate tokens
-  const { accessToken, refreshToken } = generateTokens(user._id);
-
-  // Update user's refresh token
-  user.refreshToken = refreshToken;
-  await user.save({ validateBeforeSave: false });
-
-  // Remove password from output
-  user.password = undefined;
-
-  res.status(200).json({
-    status: 'success',
-    data: {
-      user,
-      accessToken,
-      refreshToken
-    }
-  });
+  const tokens = await issueTokens(user);
+  res.status(200).json({ status: 'success', data: { user, ...tokens } });
 });
 
-// Refresh token
-exports.refreshToken = catchAsync(async (req, res, next) => {
-  const { refreshToken } = req.body;
+exports.refreshToken = catchAsync(async (req, res) => {
+  const refreshToken = text(req.body.refreshToken);
+  if (!refreshToken) throw new AppError('Please provide refresh token', 400);
 
-  if (!refreshToken) {
-    return next(new AppError('Please provide refresh token', 400));
+  let id;
+  try {
+    ({ id } = jwt.verify(refreshToken, env.jwtRefreshSecret));
+  } catch {
+    throw new AppError('Invalid refresh token', 401);
   }
-
-  // Verify refresh token
-  const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
-
-  // Check if user still exists
-  const user = await User.findById(decoded.id).select('+refreshToken');
-  if (!user || user.refreshToken !== refreshToken) {
-    return next(new AppError('Invalid refresh token', 401));
-  }
-
-  // Generate new tokens
-  const tokens = generateTokens(user._id);
-
-  // Update user's refresh token
-  user.refreshToken = tokens.refreshToken;
-  await user.save({ validateBeforeSave: false });
-
-  res.status(200).json({
-    status: 'success',
-    data: tokens
-  });
+  const user = await User.findOne({ _id: id, refreshToken });
+  if (!user) throw new AppError('Invalid refresh token', 401);
+  res.status(200).json({ status: 'success', data: await issueTokens(user) });
 });
 
-// Logout user
 exports.logout = catchAsync(async (req, res) => {
-  const user = await User.findById(req.user.id);
-  user.refreshToken = undefined;
-  await user.save({ validateBeforeSave: false });
-
-  res.status(200).json({
-    status: 'success',
-    message: 'Logged out successfully'
-  });
+  await User.updateOne({ _id: req.user.id }, { $unset: { refreshToken: 1 } });
+  res.status(200).json({ status: 'success', message: 'Logged out successfully' });
 });
 
-// Get current user
-exports.getCurrentUser = catchAsync(async (req, res) => {
-  const user = await User.findById(req.user.id);
-
-  res.status(200).json({
-    status: 'success',
-    data: { user }
-  });
-});
+exports.getCurrentUser = (req, res) => {
+  res.status(200).json({ status: 'success', data: { user: req.user } });
+};

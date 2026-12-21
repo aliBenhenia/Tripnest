@@ -1,9 +1,8 @@
-// ```typescript
-import { moroccanCities } from "@/lib/data";
+import { destinations } from "@/lib/data";
 import ClientCityPage from "./client-page";
 
 interface PageProps {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
 interface City {
@@ -14,7 +13,7 @@ interface City {
   imageUrl2: string;
 }
 
-const DEFAULT_IMAGE = "/default-city.jpg";
+const DEFAULT_IMAGE = "/placeholder.svg";
 
 async function fetchWikiImage(cityName: string): Promise<string> {
   // Decode the city name properly for Wikipedia API
@@ -25,7 +24,7 @@ async function fetchWikiImage(cityName: string): Promise<string> {
   )}&prop=pageimages&format=json&pithumbsize=800&origin=*`;
 
   try {
-    const res = await fetch(endpoint);
+    const res = await fetch(endpoint, { signal: AbortSignal.timeout(5000), next: { revalidate: 86400 } });
     if (!res.ok) throw new Error("Wikipedia API request failed");
     const data = await res.json();
 
@@ -44,9 +43,16 @@ async function fetchWikiImage(cityName: string): Promise<string> {
   }
 }
 
+export async function generateMetadata({ params }: PageProps) {
+  const slug = decodeURIComponent((await params).slug);
+  const name = destinations.find((c) => c.slug === slug)?.name || slug.replace(/-/g, " ");
+  return { title: `${name} | Tripnest` };
+}
+
 export default async function CityPage({ params }: PageProps) {
-  const { slug } = await Promise.resolve(params);
-  const city = moroccanCities.find((c) => c.slug === slug);
+  const slug = decodeURIComponent((await params).slug);
+  const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const city = destinations.find((c) => plain(c.slug) === plain(slug));
 
   if (city) {
     return <ClientCityPage city={city} />;
@@ -55,7 +61,7 @@ export default async function CityPage({ params }: PageProps) {
   // Convert slug to proper city name (replace hyphens with spaces and decode)
   const fallbackName = slug
     .replace(/-/g, " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase()); // Capitalize each word
+    .replace(/(^|\s)\S/g, (char) => char.toUpperCase()); // Capitalize each word
   
   // Fetch Wikipedia image with properly formatted city name
   const imageUrl = (await fetchWikiImage(fallbackName)) || DEFAULT_IMAGE;
@@ -70,4 +76,3 @@ export default async function CityPage({ params }: PageProps) {
 
   return <ClientCityPage city={fallbackCity} />;
 }
-// ```

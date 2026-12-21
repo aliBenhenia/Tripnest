@@ -1,62 +1,21 @@
-let userConfig = undefined
-try {
-  userConfig = await import('./v0-user-next.config')
-} catch (e) {
-  // ignore error
-}
+// When the site runs on its own (Docker, local), it passes API and picture requests to the
+// backend itself. On Vercel both live on one address and vercel.json does this.
+const backend = process.env.BACKEND_URL
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Error handling during build
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
-  typescript: {
-    ignoreBuildErrors: true,
-  },
-
-  // Image optimization
-  images: {
-    domains: ['*'],
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '**',
-      }
-    ],
-  },
-
-  // Performance optimizations
+  images: { unoptimized: true },
   compiler: {
-    removeConsole: process.env.NODE_ENV === 'production',
+    removeConsole: process.env.NODE_ENV === 'production' ? { exclude: ['error'] } : false,
   },
-
-  // Additional optimizations
-  reactStrictMode: true,
   poweredByHeader: false,
+  async rewrites() {
+    if (!backend) return []
+    return [
+      { source: '/api/:path*', destination: `${backend}/api/:path*` },
+      { source: '/uploads/:path*', destination: `${backend}/uploads/:path*` },
+    ]
+  },
 }
-
-function mergeConfig(nextConfig, userConfig) {
-  if (!userConfig) {
-    return
-  }
-
-  for (const key in userConfig) {
-    if (
-      typeof nextConfig[key] === 'object' &&
-      !Array.isArray(nextConfig[key])
-    ) {
-      nextConfig[key] = {
-        ...nextConfig[key],
-        ...userConfig[key],
-      }
-    } else {
-      nextConfig[key] = userConfig[key]
-    }
-  }
-}
-
-// Merge user config with base config
-mergeConfig(nextConfig, userConfig)
 
 export default nextConfig
