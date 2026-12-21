@@ -9,6 +9,7 @@ import { avatarUrl } from "@/lib/avatar"
 import { useSearch } from "@/hooks/useSearch"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { PopularPlaces } from "@/components/sections/PopularPlaces"
+import { WhyTripnest } from "@/components/sections/WhyTripnest"
 import { Button } from "@/components/ui/button"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import Link from "next/link"
@@ -159,11 +160,14 @@ export default function Home() {
                 transition={{ duration: 0.5, delay: 0.2 }}
                 className="mb-6 w-full"
               >
+                <p className="text-sm md:text-base font-medium uppercase tracking-widest text-white/85 drop-shadow-md mb-3">
+                  Your free trip planner for Morocco
+                </p>
                 <h1 className="text-4xl md:text-6xl font-bold mb-4 drop-shadow-md">
-                  {FEATURED_DESTINATIONS[activeFeaturedIndex].name}
+                  Plan Morocco your way
                 </h1>
                 <p className="text-lg md:text-xl mx-auto drop-shadow-md">
-                  {FEATURED_DESTINATIONS[activeFeaturedIndex].description}
+                  {FEATURED_DESTINATIONS[activeFeaturedIndex].name}: {FEATURED_DESTINATIONS[activeFeaturedIndex].description.charAt(0).toLowerCase() + FEATURED_DESTINATIONS[activeFeaturedIndex].description.slice(1)}
                 </p>
               </motion.div>
             </ClientOnly>
@@ -190,11 +194,11 @@ export default function Home() {
                 transition={{ duration: 0.5, delay: 0.6 }}
                 className="flex flex-col sm:flex-row gap-3 sm:gap-4 mt-8 justify-center w-full max-w-md mx-auto"
               >
-                <Button onClick={() => router.push('/explore')} className="bg-white text-black hover:bg-white/90 font-medium rounded-full px-4 sm:px-6 py-6 text-base sm:text-lg w-full">
-                  Explore Cities
+                <Button onClick={() => router.push('/planner')} className="bg-white text-black hover:bg-white/90 font-medium rounded-full px-4 sm:px-6 py-6 text-base sm:text-lg w-full">
+                  Start planning, it&apos;s free
                 </Button>
-                <Button onClick={() => router.push('/toolkit')} variant="outline" className="border-white border-2 text-black rounded-full px-4 sm:px-6 py-6 text-base sm:text-lg w-full transition-colors">
-                  Travel Toolkit
+                <Button onClick={() => router.push('/explore')} variant="outline" className="bg-transparent border-white border-2 text-white hover:bg-white/10 hover:text-white rounded-full px-4 sm:px-6 py-6 text-base sm:text-lg w-full transition-colors">
+                  Explore cities
                 </Button>
               </motion.div>
             </ClientOnly>
@@ -223,14 +227,14 @@ export default function Home() {
           <div className="px-4 md:px-8 lg:px-16 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8">
             <div>
               <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900">
-                Popular Places {!isLoading && cities.length > 0 && (
+                Where people start {!isLoading && cities.length > 0 && (
                   <span className="text-base text-gray-500 ml-2">
                     ({cities.length})
                   </span>
                 )}
               </h2>
               <p className="mt-1 text-sm sm:text-base text-gray-600">
-                Moroccan cities first, then favourites around the world
+                Moroccan cities first. Tap one to see its best sights on a map
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -290,6 +294,8 @@ export default function Home() {
           </ClientOnly>
         </div>
 
+        <WhyTripnest />
+
         {/* CTA Section */}
         <div className="py-16 px-4 md:px-8 lg:px-16">
           <ClientOnly>
@@ -301,13 +307,13 @@ export default function Home() {
               transition={{ duration: 0.5 }}
               className="max-w-5xl mx-auto bg-primary/10 rounded-2xl p-8 md:p-12 text-center"
             >
-              <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-4">Ready to Experience Morocco?</h2>
-              <p className="text-gray-600 mb-8 max-w-2xl mx-auto">Build your itinerary day by day, with packing list, budget, companions and documents in one place</p>
+              <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-4">Your Morocco trip, ready in an evening</h2>
+              <p className="text-gray-600 mb-8 max-w-2xl mx-auto">Create a free account, add your dates and start filling in the days. Your plan saves as you go and works on your phone.</p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Link href="/planner">
-                <Button className="bg-primary hover:bg-primary/90 text-white px-6 py-2">Start Planning</Button>
+                <Button className="bg-primary hover:bg-primary/90 text-white px-6 py-2">Plan my trip</Button>
                 </Link>
-                <Button onClick={() => router.push('/toolkit?tool=guide')} variant="outline" className="border-primary text-primary hover:bg-primary/5">Read the Travel Guide</Button>
+                <Button onClick={() => router.push('/toolkit?tool=guide')} variant="outline" className="border-primary text-primary hover:bg-primary/5">Read the first-timer guide</Button>
               </div>
             </motion.div>
           </ClientOnly>
