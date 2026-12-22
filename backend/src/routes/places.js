@@ -293,15 +293,20 @@ async function commonsPhotos(places, lat, lon, radius) {
   if (!need.length) return;
   try {
     const d = await getJson(
-      `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=geosearch&ggsnamespace=6&ggscoord=${lat}|${lon}&ggsradius=${Math.min(radius, 10000)}&ggslimit=500&prop=coordinates|imageinfo&iiprop=url&iiurlwidth=640`,
+      `https://commons.wikimedia.org/w/api.php?action=query&format=json&list=geosearch&gsnamespace=6&gscoord=${lat}|${lon}&gsradius=${Math.min(radius, 10000)}&gslimit=500`,
       { timeout: 8000 },
     );
-    const photos = Object.values(d.query?.pages || {})
-      .filter((f) => /\.(jpe?g)$/i.test(f.title) && !/map|plan|logo|flag|coat of arms|diagram|scan/i.test(f.title) && f.coordinates?.[0] && f.imageinfo?.[0]?.thumburl)
-      .map((f) => ({ lat: f.coordinates[0].lat, lon: f.coordinates[0].lon, url: f.imageinfo[0].thumburl, used: false }));
+    const photos = (d.query?.geosearch || [])
+      .filter((f) => /\.(jpe?g)$/i.test(f.title) && !/map|plan|logo|flag|coat of arms|diagram|scan|panorama/i.test(f.title))
+      .map((f) => ({
+        lat: f.lat,
+        lon: f.lon,
+        url: `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(f.title.replace(/^File:/, ''))}?width=640`,
+        used: false,
+      }));
     for (const p of need) {
       let best = null;
-      let bestKm = 0.06; // within 60 m, so the photo shows this place and not the next street
+      let bestKm = 0.08; // within 80 m, so the photo shows this place and not the next street
       for (const ph of photos) {
         if (ph.used) continue;
         const km = distanceKm(p.lat, p.lon, ph.lat, ph.lon);
@@ -310,6 +315,22 @@ async function commonsPhotos(places, lat, lon, radius) {
       if (best) { p.image = best.url; best.used = true; }
     }
   } catch { /* photos are a bonus */ }
+}
+
+/** Places found by the search engine get their full OpenStreetMap details (website, stars, hours, photo). */
+async function addOsmDetails(elements) {
+  const byType = { node: [], way: [], relation: [] };
+  elements.forEach((el) => { if (byType[el.type] && el.id) byType[el.type].push(el); });
+  await Promise.all(Object.entries(byType).map(async ([type, list]) => {
+    for (let i = 0; i < list.length; i += 100) {
+      const chunk = list.slice(i, i + 100);
+      try {
+        const d = await getJson(`https://api.openstreetmap.org/api/0.6/${type}s.json?${type}s=${chunk.map((e) => e.id).join(',')}`, { timeout: 7000 });
+        const tags = new Map((d.elements || []).map((e) => [e.id, e.tags || {}]));
+        chunk.forEach((el) => { el.tags = { ...(tags.get(el.id) || {}), ...Object.fromEntries(Object.entries(el.tags).filter(([, v]) => v)) }; });
+      } catch { /* details are a bonus */ }
+    }
+  }));
 }
 
 async function addPhotos(places, lat, lon, radius) {
@@ -380,7 +401,7 @@ async function loadPlaces(lat, lon, category, radius) {
   let source = 'osm';
   // The search engine starts at once, so a busy OpenStreetMap server costs a few seconds, not thirty.
   const backup = Promise.all([
-    photonPlaces(lat, lon, category, radius),
+    photonPlaces(lat, lon, category, radius).then(async (found) => { await addOsmDetails(found); return found; }),
     category === 'sights' ? wikipediaSights(lat, lon, radius).catch(() => []) : [],
   ]).then(([a, b]) => [...a, ...b]);
   backup.catch(() => {});
@@ -417,7 +438,7 @@ router.get('/nearby', catchAsync(async (req, res) => {
   }
   if (!CATEGORIES[category]) return res.status(400).json({ message: `Unknown category: ${category}` });
   // About 1 km grid, so people searching the same city share one copy.
-  const key = `nearby4:${category}:${radius}:${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const key = `nearby5:${category}:${radius}:${lat.toFixed(2)},${lon.toFixed(2)}`;
   // Full OpenStreetMap answers stay fresh for days; a fallback answer is replaced after an hour.
   const { source, places } = await cachedCall(key, (d) => (d.source === 'osm' ? 3 * 86400 : 3600), () => loadPlaces(lat, lon, category, radius));
   publicCache(res, source === 'osm' ? 86400 : 600);
