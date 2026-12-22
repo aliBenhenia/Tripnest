@@ -129,9 +129,14 @@ function fromNominatim(r) {
 }
 
 async function searchPlaces(q) {
+  // Two asks in parallel: places only (cities, towns, islands) and everything.
   const photon = async () => {
-    const d = await getJson(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=10&lang=en`, { timeout: 6000 });
-    return (d.features || []).map(fromPhoton);
+    const base = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=10&lang=en`;
+    const [places, all] = await Promise.all([
+      getJson(`${base}&osm_tag=place`, { timeout: 6000 }).catch(() => ({ features: [] })),
+      getJson(base, { timeout: 6000 }),
+    ]);
+    return [...(places.features || []), ...(all.features || [])].map(fromPhoton);
   };
   const nominatim = async () => {
     const d = await getJson(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&accept-language=en&q=${encodeURIComponent(q)}`, { timeout: 7000 });
@@ -141,18 +146,18 @@ async function searchPlaces(q) {
   const seen = new Set();
   return list
     .filter((p) => p.name && Number.isFinite(p.lat) && Number.isFinite(p.lon))
-    .filter((p) => { const k = `${p.name}|${p.area}`; if (seen.has(k)) return false; seen.add(k); return true; })
     // Cities and towns first, and an exact name before a partial one: that is what people search for.
-    .map((p, i) => ({ p, rank: (PLACE_TYPES.has(p.kind) ? 0 : 10) + (p.name.toLowerCase() === q.toLowerCase() ? 0 : 5) + (/aerodrome|airport|station/i.test(`${p.kind} ${p.name}`) ? 20 : 0) + i * 0.1 }))
+    .map((p, i) => ({ p, rank: (PLACE_TYPES.has(p.kind) ? 0 : 10) + (/^(city|town|village|island)$/.test(p.kind) ? 0 : 2) + (p.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === q.toLowerCase() ? 0 : 5) + (/aerodrome|airport|station/i.test(`${p.kind} ${p.name}`) ? 20 : 0) + i * 0.05 }))
     .sort((a, b) => a.rank - b.rank)
     .map(({ p }) => p)
+    .filter((p) => { const k = `${p.name}|${p.area}`; if (seen.has(k)) return false; seen.add(k); return true; })
     .slice(0, 8);
 }
 
 router.get('/search', catchAsync(async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 100);
   if (q.length < 2) return res.json([]);
-  const results = await cachedCall(`search2:${q.toLowerCase()}`, 7 * 86400, () => searchPlaces(q));
+  const results = await cachedCall(`search3:${q.toLowerCase()}`, 7 * 86400, () => searchPlaces(q));
   publicCache(res, 86400);
   res.json(results);
 }));
@@ -448,22 +453,37 @@ router.get('/nearby', catchAsync(async (req, res) => {
 /* ---------- about a place: description, photo, weather ---------- */
 
 async function wikiSummary(name, lat, lon) {
-  // The article nearest to the point with this title is the right one ("Paris" in France, not Texas).
-  try {
-    const geo = await getJson(`https://en.wikipedia.org/w/api.php?action=query&format=json&list=geosearch&gscoord=${lat}|${lon}&gsradius=10000&gslimit=50`, { timeout: 6000 });
-    const hit = (geo.query?.geosearch || []).find((g) => g.title.toLowerCase().startsWith(name.toLowerCase()));
-    const title = hit?.title || name;
-    const s = await getJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`, { timeout: 6000 });
-    if (s.type === 'disambiguation') return null;
-    return {
-      title: s.title,
-      extract: s.extract || '',
-      image: s.originalimage?.source || s.thumbnail?.source || '',
-      url: s.content_urls?.desktop?.page || '',
-    };
-  } catch {
-    return null;
+  const summary = async (title) => {
+    try {
+      const s = await getJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`, { timeout: 6000 });
+      return s.type === 'standard' ? s : null;
+    } catch {
+      return null;
+    }
+  };
+  // Only the article about the place itself counts, and only if it sits near the point
+  // ("Paris" in France, not Texas; never an article that merely starts with the name).
+  const near = (s, km) => s?.coordinates && distanceKm(lat, lon, s.coordinates.lat, s.coordinates.lon) < km;
+  let page = await summary(name);
+  if (!near(page, 60)) {
+    page = null;
+    try {
+      const geo = await getJson(`https://en.wikipedia.org/w/api.php?action=query&format=json&list=geosearch&gscoord=${lat}|${lon}&gsradius=10000&gslimit=100`, { timeout: 6000 });
+      const want = name.toLowerCase();
+      const hit = (geo.query?.geosearch || []).find((g) => {
+        const t = g.title.toLowerCase();
+        return t === want || t.startsWith(`${want},`) || t.startsWith(`${want} (`);
+      });
+      if (hit) page = await summary(hit.title);
+    } catch { /* no article */ }
   }
+  if (!page) return null;
+  return {
+    title: page.title,
+    extract: page.extract || '',
+    image: page.originalimage?.source || page.thumbnail?.source || '',
+    url: page.content_urls?.desktop?.page || '',
+  };
 }
 
 async function weather(lat, lon) {
@@ -493,7 +513,7 @@ router.get('/about', catchAsync(async (req, res) => {
   const lon = Number(req.query.lon);
   const name = String(req.query.name || '').trim().slice(0, 100);
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || !name) return res.status(400).json({ message: 'name, lat and lon are required' });
-  const key = `about:${name.toLowerCase()}:${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const key = `about2:${name.toLowerCase()}:${lat.toFixed(2)},${lon.toFixed(2)}`;
   const [summary, forecast] = await Promise.all([
     cachedCall(key, 14 * 86400, async () => (await wikiSummary(name, lat, lon)) || { title: name, extract: '', image: '', url: '' }),
     cachedCall(`weather:${lat.toFixed(1)},${lon.toFixed(1)}`, 3 * 3600, async () => {
