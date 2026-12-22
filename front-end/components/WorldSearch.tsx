@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, MapPin, Loader2, X } from 'lucide-react';
-import { searchPlaces, placeHref, flag, type PlaceHit } from '@/lib/places';
+import { searchPlaces, placeHref, flagUrl, type PlaceHit } from '@/lib/places';
 
 const IDEAS = ['Kyoto', 'Lisbon', 'Chefchaouen', 'Cusco', 'Cape Town', 'Istanbul'];
 
@@ -85,7 +85,7 @@ export default function WorldSearch({ size = 'lg', autoFocus = false }: { size?:
                   <span className="block truncate font-medium text-ink">{h.name}</span>
                   <span className="block truncate text-sm text-ink/55">{[h.kind.replace(/_/g, ' '), h.area].filter(Boolean).join(' · ')}</span>
                 </span>
-                <span className="text-xl" aria-hidden="true">{flag(h.countryCode)}</span>
+                {h.countryCode && <img src={flagUrl(h.countryCode)} alt="" className="h-4 w-6 shrink-0 rounded-sm object-cover shadow-sm" />}
               </button>
             </li>
           ))}

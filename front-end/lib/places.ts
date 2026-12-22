@@ -89,12 +89,13 @@ export const about = (name: string, lat: number, lon: number, signal?: AbortSign
   get<About>(`${API}/about?name=${encodeURIComponent(name)}&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`, signal);
 
 /** Link to a destination page. */
-export const placeHref = (p: { name: string; lat: number; lon: number; country?: string; area?: string }) =>
+export const placeHref = (p: { name: string; lat: number; lon: number; country?: string; area?: string; countryCode?: string; cc?: string }) =>
   `/place?${new URLSearchParams({
     name: p.name,
     lat: p.lat.toFixed(4),
     lon: p.lon.toFixed(4),
     ...(p.area || p.country ? { area: p.area || p.country || '' } : {}),
+    ...(p.countryCode || p.cc ? { cc: (p.countryCode || p.cc || '').toLowerCase() } : {}),
   })}`;
 
 /** WMO weather codes in words. */
@@ -111,7 +112,5 @@ export function weatherLabel(code: number): { label: string; emoji: string } {
   return { label: 'Storm', emoji: '⛈️' };
 }
 
-export const flag = (code: string) =>
-  code && code.length === 2
-    ? String.fromCodePoint(...[...code.toUpperCase()].map((c) => 127397 + c.charCodeAt(0)))
-    : '';
+/** Small flag picture (emoji flags do not show on Windows). */
+export const flagUrl = (code: string) => (code && code.length === 2 ? `https://flagcdn.com/w40/${code.toLowerCase()}.png` : '');

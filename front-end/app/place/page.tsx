@@ -10,7 +10,7 @@ import {
 import toast from 'react-hot-toast';
 import WorldSearch from '@/components/WorldSearch';
 import {
-  CATEGORIES, about as loadAbout, nearby, searchPlaces, weatherLabel, flag,
+  CATEGORIES, about as loadAbout, nearby, searchPlaces, weatherLabel, flagUrl,
   type About, type CategoryId, type Place,
 } from '@/lib/places';
 import { hasSession, loginAddress, saves, type SavedPlace } from '@/lib/api';
@@ -33,7 +33,7 @@ function PlacePage() {
     const lon = Number(params.get('lon'));
     return params.get('lat') && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
   });
-  const [countryCode, setCountryCode] = useState('');
+  const [countryCode, setCountryCode] = useState(params.get('cc') || '');
   const [info, setInfo] = useState<About | null>(null);
 
   const [category, setCategory] = useState<CategoryId>((params.get('c') as CategoryId) || 'sights');
@@ -186,7 +186,7 @@ function PlacePage() {
           <div className="max-w-md"><WorldSearch size="md" /></div>
           <div>
             <p className="flex items-center gap-2 text-sm text-white/80">
-              <MapPin className="h-4 w-4" /> {area || 'Destination'} <span className="text-lg">{flag(countryCode)}</span>
+              <MapPin className="h-4 w-4" /> {area || 'Destination'} {countryCode && <img src={flagUrl(countryCode)} alt="" className="h-3.5 w-5 rounded-sm object-cover" />}
             </p>
             <h1 className="mt-1 font-display text-5xl leading-none md:text-7xl">{name}</h1>
             {info?.summary?.extract && (

@@ -6,7 +6,7 @@ import { ArrowRight, Landmark, BedDouble, UtensilsCrossed, Map, CalendarDays, Ba
 import WorldSearch from '@/components/WorldSearch'
 import { WhyTripnest } from '@/components/sections/WhyTripnest'
 import { Footer } from '@/components/Footer'
-import { about, placeHref, flag } from '@/lib/places'
+import { about, placeHref, flagUrl } from '@/lib/places'
 
 const STARTERS = [
   { name: 'Marrakech', area: 'Morocco', cc: 'MA', lat: 31.6295, lon: -7.9811, image: '/images/marrakech.jpg', line: 'Souks, riads and rooftop dinners' },
@@ -138,7 +138,7 @@ function StarterCard({ s }: { s: (typeof STARTERS)[number] }) {
       {img && <img src={img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105" />}
       <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/10 to-transparent" />
       <div className="absolute inset-x-0 bottom-0 p-4 text-white">
-        <p className="text-xs text-white/75">{flag(s.cc)} {s.area}</p>
+        <p className="flex items-center gap-1.5 text-xs text-white/80"><img src={flagUrl(s.cc)} alt="" className="h-3 w-[18px] rounded-[2px] object-cover" /> {s.area}</p>
         <h3 className="font-display text-2xl leading-tight">{s.name}</h3>
         <p className="mt-1 text-sm text-white/80 line-clamp-2">{s.line}</p>
       </div>

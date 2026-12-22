@@ -124,14 +124,14 @@ export default function BottomNavigation() {
         <div className="max-w-7xl mx-auto px-4 lg:px-8">
           <div className="h-16 flex items-center justify-between">
             {/* Left section with logo and main nav */}
-            <div className="flex items-center gap-8">
+            <div className="flex items-center gap-4 lg:gap-8">
               <TripnestLogo />
               <nav className="flex gap-1">
                 {navigation.filter((item) => item.name !== 'Planner' && item.name !== 'Profile').map((item) => (
                   <Link 
                     key={item.name}
                     href={item.href} 
-                    className={`flex items-center gap-2 px-4 py-2 rounded-full transition-all duration-200
+                    className={`${item.name === "Stops" ? "hidden lg:flex" : "flex"} items-center gap-2 px-3 lg:px-4 py-2 rounded-full transition-all duration-200
                       ${pathname === item.href 
                         ? "text-gray-900 font-medium relative after:absolute after:bottom-0 after:left-2 after:right-2 after:h-0.5 after:bg-primary after:rounded-full" 
                         : "text-gray-600 hover:text-gray-900"}`}
@@ -175,7 +175,7 @@ export default function BottomNavigation() {
               <Button 
                 onClick={() => router.push("/planner")}
                 className="relative overflow-hidden bg-ink hover:bg-ink/90
-                  text-white font-medium px-6 py-2.5 rounded-full
+                  text-white font-medium px-4 lg:px-6 py-2.5 rounded-full
                   active:scale-[0.98] transition-all duration-200 group
                   before:absolute before:inset-0 before:bg-[linear-gradient(90deg,rgba(255,255,255,0.1),rgba(255,255,255,0.2))] 
                   before:translate-x-[-100%] before:animate-[shimmer_2s_infinite] 
@@ -186,7 +186,7 @@ export default function BottomNavigation() {
               >
                 <div className="relative flex items-center gap-2">
                   <Plane className="w-4 h-4" />
-                  <span className="relative z-10 text-sm">Plan a trip</span>
+                  <span className="relative z-10 text-sm hidden lg:inline">Plan a trip</span>
                   <svg 
                     className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" 
                     viewBox="0 0 24 24" 
@@ -229,7 +229,7 @@ export default function BottomNavigation() {
                       hover:bg-gradient-to-r hover:from-primary/[0.03] hover:to-primary/[0.05]"
                   >
                     <LogIn className="h-4 w-4" />
-                    <span className="font-medium">Login</span>
+                    <span className="font-medium hidden lg:inline">Login</span>
                   </Link>
                 )}
 
