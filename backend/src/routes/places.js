@@ -244,8 +244,8 @@ function toPlace(el, lat, lon, category) {
   };
 }
 
-/** Photos for the best places, from the Wikidata image (P18) when OpenStreetMap has none. */
-async function addPhotos(places) {
+/** Photo from Wikidata (P18) for places that have a Wikidata entry. */
+async function wikidataPhotos(places) {
   const need = places.filter((p) => !p.image && p.wikidata).slice(0, 45);
   if (!need.length) return;
   try {
@@ -256,6 +256,65 @@ async function addPhotos(places) {
       if (file) p.image = `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=640`;
     }
   } catch { /* photos are a bonus */ }
+}
+
+/** The photo a hotel or restaurant shows for itself: the og:image of its own website. */
+const SKIP_SITES = /(facebook|instagram|tiktok|twitter|x)\.com|linktr\.ee|wa\.me/i;
+async function websitePhoto(site) {
+  const url = site.startsWith('http') ? site : `https://${site}`;
+  if (SKIP_SITES.test(url)) return '';
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TripnestBot/2.0; +https://tripnest-app-tawny.vercel.app)', Accept: 'text/html' },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok || !/html/i.test(res.headers.get('content-type') || '')) return '';
+    const html = (await res.text()).slice(0, 200000);
+    const tag = /<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["'][^>]*>/i.exec(html)?.[0] || '';
+    let img = /content=["']([^"']+)["']/i.exec(tag)?.[1] || '';
+    if (!img) return '';
+    img = new URL(img.replace(/&amp;/g, '&'), res.url).href;
+    return /^https:\/\//.test(img) && !/logo|favicon|icon|placeholder|default/i.test(img) ? img : '';
+  } catch {
+    return '';
+  }
+}
+
+async function websitePhotos(places) {
+  const need = places.filter((p) => !p.image && p.website).slice(0, 40);
+  const found = await Promise.all(need.map((p) => websitePhoto(p.website)));
+  need.forEach((p, i) => { if (found[i]) p.image = found[i]; });
+}
+
+/** Real photos taken right at the place, from Wikimedia Commons (one request for the whole area). */
+async function commonsPhotos(places, lat, lon, radius) {
+  const need = places.filter((p) => !p.image);
+  if (!need.length) return;
+  try {
+    const d = await getJson(
+      `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=geosearch&ggsnamespace=6&ggscoord=${lat}|${lon}&ggsradius=${Math.min(radius, 10000)}&ggslimit=500&prop=coordinates|imageinfo&iiprop=url&iiurlwidth=640`,
+      { timeout: 8000 },
+    );
+    const photos = Object.values(d.query?.pages || {})
+      .filter((f) => /\.(jpe?g)$/i.test(f.title) && !/map|plan|logo|flag|coat of arms|diagram|scan/i.test(f.title) && f.coordinates?.[0] && f.imageinfo?.[0]?.thumburl)
+      .map((f) => ({ lat: f.coordinates[0].lat, lon: f.coordinates[0].lon, url: f.imageinfo[0].thumburl, used: false }));
+    for (const p of need) {
+      let best = null;
+      let bestKm = 0.06; // within 60 m, so the photo shows this place and not the next street
+      for (const ph of photos) {
+        if (ph.used) continue;
+        const km = distanceKm(p.lat, p.lon, ph.lat, ph.lon);
+        if (km < bestKm) { best = ph; bestKm = km; }
+      }
+      if (best) { p.image = best.url; best.used = true; }
+    }
+  } catch { /* photos are a bonus */ }
+}
+
+async function addPhotos(places, lat, lon, radius) {
+  await Promise.all([wikidataPhotos(places), websitePhotos(places)]);
+  await commonsPhotos(places, lat, lon, radius);
 }
 
 /** Second source: the Photon search engine (komoot), asked for each kind of place inside the area. */
@@ -341,7 +400,10 @@ async function loadPlaces(lat, lon, category, radius) {
     .filter((p) => { const k = p.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
     .sort((a, b) => b.score - a.score || a.distanceKm - b.distanceKm)
     .slice(0, 150);
-  await addPhotos(places);
+  await addPhotos(places, lat, lon, radius);
+  // Places with a real photo go a little higher in "best match".
+  places.forEach((p) => { if (p.image) p.score += 1.5; });
+  places.sort((a, b) => b.score - a.score || a.distanceKm - b.distanceKm);
   return { source, places };
 }
 
@@ -355,7 +417,7 @@ router.get('/nearby', catchAsync(async (req, res) => {
   }
   if (!CATEGORIES[category]) return res.status(400).json({ message: `Unknown category: ${category}` });
   // About 1 km grid, so people searching the same city share one copy.
-  const key = `nearby3:${category}:${radius}:${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const key = `nearby4:${category}:${radius}:${lat.toFixed(2)},${lon.toFixed(2)}`;
   // Full OpenStreetMap answers stay fresh for days; a fallback answer is replaced after an hour.
   const { source, places } = await cachedCall(key, (d) => (d.source === 'osm' ? 3 * 86400 : 3600), () => loadPlaces(lat, lon, category, radius));
   publicCache(res, source === 'osm' ? 86400 : 600);

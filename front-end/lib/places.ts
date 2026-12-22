@@ -82,7 +82,7 @@ export const searchPlaces = (q: string, signal?: AbortSignal) =>
   get<PlaceHit[]>(`${API}/search?v=2&q=${encodeURIComponent(q)}`, signal, 1);
 
 export const nearby = (lat: number, lon: number, category: CategoryId, radius: number, signal?: AbortSignal) =>
-  get<{ places: Place[] }>(`${API}/nearby?v=3&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&category=${category}&radius=${radius}`, signal, 3)
+  get<{ places: Place[] }>(`${API}/nearby?v=4&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&category=${category}&radius=${radius}`, signal, 3)
     .then((d) => d.places);
 
 export const about = (name: string, lat: number, lon: number, signal?: AbortSignal) =>

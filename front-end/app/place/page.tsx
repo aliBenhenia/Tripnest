@@ -316,6 +316,8 @@ function PlacePage() {
                   onSave={() => toggleSave(p)}
                   onSelect={() => setSelected(p.id)}
                   icon={catInfo.icon}
+                  cityPhoto={hero || ''}
+                  city={name}
                 />
               ))}
             </ol>
@@ -348,11 +350,13 @@ function Chip({ on, set, children }: { on: boolean; set: (v: boolean) => void; c
 }
 
 function PlaceCard({
-  p, n, on, saved, onSave, onSelect, icon: Icon,
+  p, n, on, saved, onSave, onSelect, icon: Icon, cityPhoto, city,
 }: {
-  p: Place; n: number; on: boolean; saved: boolean; onSave: () => void; onSelect: () => void; icon: React.ComponentType<{ className?: string }>;
+  p: Place; n: number; on: boolean; saved: boolean; onSave: () => void; onSelect: () => void;
+  icon: React.ComponentType<{ className?: string }>; cityPhoto: string; city: string;
 }) {
   const [imgOk, setImgOk] = useState(true);
+  const own = p.image && imgOk;
   const details = [p.kind, p.cuisine].filter(Boolean).join(' · ');
   return (
     <li id={`place-${p.id}`}>
@@ -360,9 +364,17 @@ function PlaceCard({
         onClick={onSelect}
         className={`group flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white transition hover:-translate-y-0.5 hover:shadow-lg ${on ? 'border-blue-500 ring-2 ring-blue-200' : 'border-ink/10'}`}
       >
-        <div className="relative h-36 bg-gradient-to-br from-sand-100 to-sand-200">
-          {p.image && imgOk ? (
-            <img src={p.image} alt="" loading="lazy" onError={() => setImgOk(false)} className="h-full w-full object-cover" />
+        <div className="relative h-40 overflow-hidden bg-gradient-to-br from-sand-100 to-sand-200">
+          {own ? (
+            <img src={p.image} alt={p.name} loading="lazy" onError={() => setImgOk(false)} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+          ) : cityPhoto ? (
+            <>
+              <img src={cityPhoto} alt="" loading="lazy" style={{ objectPosition: `${(n * 37) % 100}% ${(n * 53) % 100}%`, transform: `scale(${1.15 + (n % 4) * 0.12})` }} className="h-full w-full object-cover saturate-[.85]" />
+              <div className="absolute inset-0 bg-gradient-to-t from-ink/60 to-transparent" />
+              <span className="absolute bottom-2 left-3 flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-ink">
+                <Icon className="h-3.5 w-3.5" /> Photo of {city}
+              </span>
+            </>
           ) : (
             <div className="flex h-full items-center justify-center"><Icon className="h-10 w-10 text-ink/15" /></div>
           )}
