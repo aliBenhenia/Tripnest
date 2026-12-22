@@ -95,7 +95,7 @@ export default function TripPlannerButton() {
   const content = (
     <div className="w-80 md:w-96 max-h-[80vh] flex flex-col bg-white rounded-xl shadow-2xl border border-gray-100 overflow-hidden">
       {/* Header */}
-      <div className="p-4 border-b border-gray-100 bg-gradient-to-r from-blue-50 to-cyan-50">
+      <div className="p-4 border-b border-gray-100 bg-gradient-to-r from-blue-50 to-sand-50">
         <div className="flex items-center justify-between mb-3">
           <h3 className="font-bold text-gray-800 flex items-center gap-2">
             <Map className="text-blue-500" size={20} />
@@ -195,16 +195,15 @@ export default function TripPlannerButton() {
           mouseEnterDelay={0.2}
         >
           <div className="relative">
-            <div className="absolute -inset-1 rounded-full bg-gradient-to-r from-blue-500 to-cyan-400 opacity-20 blur-xl" />
-            <Button
+                        <Button
               shape="circle"
               size="large"
               icon={<Globe size={22} />}
               aria-label="Travel Toolkit"
               className="relative shadow-xl hover:shadow-2xl transition-all duration-300 backdrop-blur-md border border-white/20"
               style={{
-                background: 'linear-gradient(135deg, #1890ff 0%, #13c2c2 100%)',
-                borderColor: '#1890ff',
+                background: '#1B1A17',
+                borderColor: '#1B1A17',
                 color: '#fff',
                 width: isMobile ? '48px' : '64px',
                 height: isMobile ? '48px' : '64px',

@@ -8,6 +8,7 @@ const userRoutes = require('./routes/userRoutes');
 const planner = require('./routes/planner');
 const stops = require('./routes/stops');
 const saves = require('./routes/saves');
+const places = require('./routes/places');
 const errHandler = require('./middleware/errHandler');
 const catchAsync = require('./utils/catchAsync');
 const { protect } = require('./middleware/authMiddleware');
@@ -37,6 +38,12 @@ app.get('/api/health', async (req, res) => {
     res.status(503).json({ status: 'error', database: 'unreachable' });
   }
 });
+
+// Public travel data. It works even when the database is away (the database only keeps copies).
+app.use('/api/places', (req, res, next) => {
+  connectDB().catch(() => {});
+  next();
+}, places);
 
 app.use(async (req, res, next) => {
   try {

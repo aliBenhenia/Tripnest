@@ -1,326 +1,147 @@
-
 'use client'
 
-import dynamic from 'next/dynamic'
-import { useState, useEffect } from 'react'
-import { Header } from "@/components/Header"
-import { avatarUrl } from "@/lib/avatar"
-// import { SearchBar } from "@/components/SearchBar"
-import { useSearch } from "@/hooks/useSearch"
-import { ErrorBoundary } from "@/components/ErrorBoundary"
-import { PopularPlaces } from "@/components/sections/PopularPlaces"
-import { WhyTripnest } from "@/components/sections/WhyTripnest"
-import { Button } from "@/components/ui/button"
-import { ChevronLeft, ChevronRight } from "lucide-react"
-import Link from "next/link"
-import { Footer } from "@/components/Footer"
-import { motion } from "framer-motion"
-import useAuthRedux from "@/hooks/useAuthRedux"
-import { useRouter } from "next/navigation"
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { ArrowRight, Landmark, BedDouble, UtensilsCrossed, Map, CalendarDays, Backpack } from 'lucide-react'
+import WorldSearch from '@/components/WorldSearch'
+import { WhyTripnest } from '@/components/sections/WhyTripnest'
+import { Footer } from '@/components/Footer'
+import { about, placeHref, flag } from '@/lib/places'
 
-
-const SearchBar = dynamic(() => import('@/components/SearchBar').then(mod => mod.SearchBar), {
-  loading: () => (
-    <div className="animate-pulse bg-white/95 backdrop-blur-sm p-1.5 sm:p-2 rounded-xl shadow-lg mx-auto w-[70vw]">
-      <div className="h-10 bg-gray-200 rounded w-full"></div>
-      <div className="mt-2 space-y-2">
-        <div className="h-4 bg-gray-200 rounded w-1/3"></div> 
-        <div className="h-3 bg-gray-200 rounded w-1/2"></div>
-        <div className="h-3 bg-gray-200 rounded w-1/4"></div>
-      </div>
-    </div>
-  )
-})
-// Featured destinations for hero section
-const FEATURED_DESTINATIONS = [
-  {
-    name: "Marrakech",
-    description: "Explore ancient medinas and vibrant souks",
-    image: "/images/marrakech.jpg"
-  },
-  {
-    name: "Casablanca",
-    description: "Experience the coastal charm and modern architecture",
-    image: "/images/casablanca.jpg"
-  },
-  {
-    name: "Fes",
-    description: "Get lost in one of the world's largest car-free medinas",
-    image: "/images/fes.jpg"
-  },
-  {
-    name: "Chefchaouen",
-    description: "Experience the blue city and stunning mountain views",
-    image: "/images/chefchaouen.jpg"
-  }
-];
-
-// Add client-side only wrapper for motion components
-const ClientOnly = ({ children }: { children: React.ReactNode }) => {
-  const [hasMounted, setHasMounted] = useState(false);
-  
-  useEffect(() => {
-    setHasMounted(true);
-  }, []);
-  
-  if (!hasMounted) {
-    return null;
-  }
-  
-  return children;
-};
+const STARTERS = [
+  { name: 'Marrakech', area: 'Morocco', cc: 'MA', lat: 31.6295, lon: -7.9811, image: '/images/marrakech.jpg', line: 'Souks, riads and rooftop dinners' },
+  { name: 'Kyoto', area: 'Japan', cc: 'JP', lat: 35.0116, lon: 135.7681, line: 'Temples, gardens and quiet lanes' },
+  { name: 'Lisbon', area: 'Portugal', cc: 'PT', lat: 38.7223, lon: -9.1393, line: 'Trams, viewpoints and pastéis' },
+  { name: 'Chefchaouen', area: 'Morocco', cc: 'MA', lat: 35.1688, lon: -5.2636, image: '/images/chefchaouen.jpg', line: 'The blue town in the Rif' },
+  { name: 'Cusco', area: 'Peru', cc: 'PE', lat: -13.532, lon: -71.9675, line: 'Inca stone and the road to Machu Picchu' },
+  { name: 'Istanbul', area: 'Türkiye', cc: 'TR', lat: 41.0082, lon: 28.9784, line: 'Two continents, one ferry ride' },
+  { name: 'Cape Town', area: 'South Africa', cc: 'ZA', lat: -33.9249, lon: 18.4241, line: 'Table Mountain and two oceans' },
+  { name: 'Fes', area: 'Morocco', cc: 'MA', lat: 34.0331, lon: -5.0003, image: '/images/fes.jpg', line: 'The oldest medina you can walk' },
+]
 
 export default function Home() {
-  const { isLoading, handleSearch, cities } = useSearch();
-  const { user: authUser } = useAuthRedux();
-  const router = useRouter();
-  const [activeFeaturedIndex, setActiveFeaturedIndex] = useState(0);
-  const [isVisible, setIsVisible] = useState(false);
-  const [imagesPreloaded, setImagesPreloaded] = useState(false);
-
-  // Preload hero images
-  useEffect(() => {
-    const preloadImages = async () => {
-      const imagePromises = FEATURED_DESTINATIONS.map((destination) => {
-        return new Promise((resolve, reject) => {
-          const img = new Image();
-          img.src = destination.image;
-          img.onload = resolve;
-          img.onerror = reject;
-        });
-      });
-      
-      try {
-        await Promise.all(imagePromises);
-        setImagesPreloaded(true);
-      } catch (error) {
-        console.error('Failed to preload images:', error);
-        // Continue anyway if some images fail to load
-        setImagesPreloaded(true);
-      }
-    };
-    
-    preloadImages();
-  }, []);
-
-  // Auto-rotate featured destinations
-  useEffect(() => {
-    // Only start the rotation after images are preloaded
-    if (!imagesPreloaded) return;
-    
-    const interval = setInterval(() => {
-      setActiveFeaturedIndex((current) => 
-        current === FEATURED_DESTINATIONS.length - 1 ? 0 : current + 1
-      );
-    }, 5000);
-    
-    return () => clearInterval(interval);
-  }, [imagesPreloaded]);
-
-  // Animation visibility
-  useEffect(() => {
-    setIsVisible(true);
-  }, []);
-
-  const fadeInVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: { opacity: 1, y: 0 }
-  };
-
   return (
-    <div className="w-full mx-auto bg-white min-h-screen md:max-w-none ">
-      <ErrorBoundary>
-        <Header 
-          username={authUser?.username}
-          avatarUrl={avatarUrl(authUser?.avatar, authUser?.username)}
-        />
+    <div className="pb-10">
+      {/* Hero */}
+      <section className="grid items-center gap-10 pt-10 md:pt-16 lg:grid-cols-[1.1fr_0.9fr]">
+        <div>
+          <p className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-white px-3 py-1 text-sm text-ink/70">
+            <span className="h-2 w-2 rounded-full bg-purple-500" /> Free · works for any city on the map
+          </p>
+          <h1 className="mt-5 font-display text-[clamp(2.6rem,6vw,4.6rem)] leading-[1.02] text-ink">
+            Plan a trip to <em className="text-blue-500">anywhere.</em>
+            <br />Start with one search.
+          </h1>
+          <p className="mt-5 max-w-xl text-lg text-ink/70">
+            Type a city, a village or an island. Tripnest shows what to see, where to sleep and where to eat on one map,
+            with the weather for the week. Then build the trip, day by day.
+          </p>
+          <div className="mt-8 max-w-xl">
+            <WorldSearch />
+          </div>
+        </div>
 
-        {/* Hero Section */}
-        <div className="relative h-[500px] md:h-[600px] overflow-hidden rounded-xl mx-4 md:mx-8 lg:mx-16 mt-4 md:mt-6">
-          {FEATURED_DESTINATIONS.map((destination, index) => (
-            <div 
-              key={destination.name}
-              className={`absolute inset-0 transition-opacity duration-1000 rounded-xl ${index === activeFeaturedIndex ? 'opacity-100' : 'opacity-0'}`}
-              style={{
-                backgroundImage: `linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.4)), url(${destination.image})`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-              }}
-            >
-              <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/50 rounded-xl"></div>
+        {/* A picture of the product, not of numbers. */}
+        <div className="relative mx-auto hidden aspect-[4/5] w-full max-w-md lg:block">
+          <img src="/images/chefchaouen.jpg" alt="Blue streets of Chefchaouen" className="absolute right-0 top-0 h-[78%] w-[78%] rounded-[32px] object-cover shadow-2xl" />
+          <img src="/images/marrakech.jpg" alt="Marrakech at dusk" className="absolute bottom-0 left-0 h-[48%] w-[52%] rounded-[28px] border-[6px] border-sand-50 object-cover shadow-xl" />
+          <div className="absolute left-2 top-10 flex items-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm shadow-xl">
+            <Landmark className="h-4 w-4 text-blue-500" /> Things to see
+          </div>
+          <div className="absolute bottom-24 right-[-8px] flex items-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm shadow-xl">
+            <BedDouble className="h-4 w-4 text-purple-600" /> Riads nearby
+          </div>
+          <div className="absolute bottom-6 right-10 flex items-center gap-2 rounded-2xl bg-ink px-4 py-3 text-sm text-white shadow-xl">
+            <UtensilsCrossed className="h-4 w-4" /> Dinner, 400 m away
+          </div>
+        </div>
+      </section>
+
+      {/* Starting points */}
+      <section className="mt-20">
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <h2 className="font-display text-3xl text-ink md:text-4xl">Not sure yet? Start here.</h2>
+            <p className="mt-2 text-ink/60">A few places people dream about. Every other place works the same way.</p>
+          </div>
+          <Link href="/place" className="hidden items-center gap-1 text-sm font-medium text-blue-600 hover:underline sm:flex">
+            Search anywhere <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+        <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+          {STARTERS.map((s) => <StarterCard key={s.name} s={s} />)}
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section className="mt-20 rounded-[32px] bg-ink px-6 py-12 text-white md:px-12 md:py-16">
+        <h2 className="font-display text-3xl md:text-4xl">From “where?” to a plan, in three steps</h2>
+        <div className="mt-10 grid gap-8 md:grid-cols-3">
+          {[
+            { icon: Map, title: 'Search a place', text: 'Any city or town. You get sights, stays, food, cafés, parks and nightlife around it, with filters and a map.' },
+            { icon: CalendarDays, title: 'Save what you like', text: 'Tap the heart. Your picks wait in Saved, on your phone and your laptop.' },
+            { icon: Backpack, title: 'Build the trip', text: 'Put places on days, track the budget, share it with friends and tick off the packing list.' },
+          ].map(({ icon: Icon, title, text }, i) => (
+            <div key={title}>
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-500 font-display text-lg">{i + 1}</span>
+                <Icon className="h-5 w-5 text-white/60" />
+              </div>
+              <h3 className="mt-4 text-xl font-semibold">{title}</h3>
+              <p className="mt-2 text-white/70">{text}</p>
             </div>
           ))}
-          
-          <div className="absolute inset-0 flex flex-col justify-center items-center text-white p-4 md:p-8 text-center z-10 max-w-4xl mx-auto left-0 right-0">
-            <ClientOnly>
-              <motion.div 
-                initial="hidden"
-                animate={isVisible ? "visible" : "hidden"}
-                variants={fadeInVariants}
-                transition={{ duration: 0.5, delay: 0.2 }}
-                className="mb-6 w-full"
-              >
-                <p className="text-sm md:text-base font-medium uppercase tracking-widest text-white/85 drop-shadow-md mb-3">
-                  Your free trip planner for Morocco
-                </p>
-                <h1 className="text-4xl md:text-6xl font-bold mb-4 drop-shadow-md">
-                  Plan Morocco your way
-                </h1>
-                <p className="text-lg md:text-xl mx-auto drop-shadow-md">
-                  {FEATURED_DESTINATIONS[activeFeaturedIndex].name}: {FEATURED_DESTINATIONS[activeFeaturedIndex].description.charAt(0).toLowerCase() + FEATURED_DESTINATIONS[activeFeaturedIndex].description.slice(1)}
-                </p>
-              </motion.div>
-            </ClientOnly>
-            
-            <ClientOnly>
-              <motion.div 
-                initial="hidden"
-                animate={isVisible ? "visible" : "hidden"}
-                variants={fadeInVariants}
-                transition={{ duration: 0.5, delay: 0.4 }}
-                className="w-full max-w-2xl mx-auto"
-              >
-                <div className="bg-white/95 backdrop-blur-sm p-1.5 sm:p-2 rounded-xl shadow-lg mx-auto ">
-                  <SearchBar onSearch={handleSearch} />
-                </div>
-              </motion.div>
-            </ClientOnly>
-            
-            <ClientOnly>
-              <motion.div 
-                initial="hidden"
-                animate={isVisible ? "visible" : "hidden"}
-                variants={fadeInVariants}
-                transition={{ duration: 0.5, delay: 0.6 }}
-                className="flex flex-col sm:flex-row gap-3 sm:gap-4 mt-8 justify-center w-full max-w-md mx-auto"
-              >
-                <Button onClick={() => router.push('/planner')} className="bg-white text-black hover:bg-white/90 font-medium rounded-full px-4 sm:px-6 py-6 text-base sm:text-lg w-full">
-                  Start planning, it&apos;s free
-                </Button>
-                <Button onClick={() => router.push('/explore')} variant="outline" className="bg-transparent border-white border-2 text-white hover:bg-white/10 hover:text-white rounded-full px-4 sm:px-6 py-6 text-base sm:text-lg w-full transition-colors">
-                  Explore cities
-                </Button>
-              </motion.div>
-            </ClientOnly>
-          </div>
-          
-          {/* Image indicator dots */}
-          <div className="absolute bottom-6 left-0 right-0 flex justify-center gap-3 z-10">
-            {FEATURED_DESTINATIONS.map((_, index) => (
-              <button
-                key={index}
-                onClick={() => setActiveFeaturedIndex(index)}
-                className={`w-3 h-3 rounded-full transition-all duration-300 ${
-                  index === activeFeaturedIndex 
-                    ? 'bg-white scale-110 shadow-md' 
-                    : 'bg-white/40 hover:bg-white/70'
-                }`}
-                aria-label={`View ${FEATURED_DESTINATIONS[index].name}`}
-              />
-            ))}
-          </div>
         </div>
+        <Link href="/planner" className="mt-10 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 font-medium text-ink hover:bg-sand-100">
+          Start a trip, it&apos;s free <ArrowRight className="h-4 w-4" />
+        </Link>
+      </section>
 
-
-        {/* Popular Places */}
-        <div className="py-12 md:py-16 py-12 md:py-16">
-          <div className="px-4 md:px-8 lg:px-16 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8">
-            <div>
-              <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900">
-                Where people start {!isLoading && cities.length > 0 && (
-                  <span className="text-base text-gray-500 ml-2">
-                    ({cities.length})
-                  </span>
-                )}
-              </h2>
-              <p className="mt-1 text-sm sm:text-base text-gray-600">
-                Moroccan cities first. Tap one to see its best sights on a map
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="hidden md:flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="rounded-full transition-all duration-200 hover:bg-primary/5 hover:border-primary/30"
-                  onClick={() => {
-                    const container = document.getElementById('places-container')
-                    if (container) {
-                      container.scrollBy({ left: -400, behavior: 'smooth' })
-                    }
-                  }}
-                >
-                  <ChevronLeft className="h-5 w-5" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="rounded-full transition-all duration-200 hover:bg-primary/5 hover:border-primary/30"
-                  onClick={() => {
-                    const container = document.getElementById('places-container')
-                    if (container) {
-                      container.scrollBy({ left: 400, behavior: 'smooth' })
-                    }
-                  }}
-                >
-                  <ChevronRight className="h-5 w-5" />
-                </Button>
-              </div>
-              <Link href="/explore">
-                <Button
-                  variant="ghost"
-                  className="text-sm sm:text-base text-gray-600 hover:text-gray-900 font-medium"
-                >
-                  View all places
-                </Button>
-              </Link>
-            </div>
-          </div>
-          
-          <ClientOnly>
-            <motion.div
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true }}
-              variants={fadeInVariants}
-              transition={{ duration: 0.5, delay: 0.2 }}
-            >
-              <PopularPlaces 
-                places={cities}
-                isLoading={isLoading}
-                hideHeader={true}
-              />
-            </motion.div>
-          </ClientOnly>
-        </div>
-
+      <div className="-mx-4 mt-20 md:mx-0 md:overflow-hidden md:rounded-[32px]">
         <WhyTripnest />
+      </div>
 
-        {/* CTA Section */}
-        <div className="py-16 px-4 md:px-8 lg:px-16">
-          <ClientOnly>
-            <motion.div 
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true }}
-              variants={fadeInVariants}
-              transition={{ duration: 0.5 }}
-              className="max-w-5xl mx-auto bg-primary/10 rounded-2xl p-8 md:p-12 text-center"
-            >
-              <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-4">Your Morocco trip, ready in an evening</h2>
-              <p className="text-gray-600 mb-8 max-w-2xl mx-auto">Create a free account, add your dates and start filling in the days. Your plan saves as you go and works on your phone.</p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Link href="/planner">
-                <Button className="bg-primary hover:bg-primary/90 text-white px-6 py-2">Plan my trip</Button>
-                </Link>
-                <Button onClick={() => router.push('/toolkit?tool=guide')} variant="outline" className="border-primary text-primary hover:bg-primary/5">Read the first-timer guide</Button>
-              </div>
-            </motion.div>
-          </ClientOnly>
+      {/* Open data + investors */}
+      <section className="mt-20 grid gap-4 md:grid-cols-2">
+        <div className="rounded-[28px] border border-ink/10 bg-white p-8">
+          <h2 className="font-display text-2xl text-ink">Built on open data, so it works everywhere</h2>
+          <p className="mt-3 text-ink/65">
+            Places come from OpenStreetMap, written by millions of locals. Photos and stories come from Wikipedia, the weather from Open-Meteo.
+            Tripnest keeps a copy of every search, so a city that loaded once keeps loading.
+          </p>
         </div>
+        <Link href="/investors" className="group rounded-[28px] bg-blue-500 p-8 text-white transition hover:bg-blue-600">
+          <h2 className="font-display text-2xl">We&apos;re building the open trip planner</h2>
+          <p className="mt-3 text-white/85">Where we are, where we&apos;re going, and how to talk to us.</p>
+          <span className="mt-6 inline-flex items-center gap-2 font-medium">For investors <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></span>
+        </Link>
+      </section>
 
-        <Footer />
-      </ErrorBoundary>
+      <Footer />
     </div>
+  )
+}
+
+function StarterCard({ s }: { s: (typeof STARTERS)[number] }) {
+  const [img, setImg] = useState(s.image || '')
+  useEffect(() => {
+    if (s.image) return
+    const ctrl = new AbortController()
+    about(s.name, s.lat, s.lon, ctrl.signal).then((a) => a.summary?.image && setImg(a.summary.image)).catch(() => {})
+    return () => ctrl.abort()
+  }, [s])
+  return (
+    <Link
+      href={placeHref(s)}
+      className="group relative aspect-[4/5] overflow-hidden rounded-3xl bg-sand-200"
+    >
+      {img && <img src={img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105" />}
+      <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/10 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 p-4 text-white">
+        <p className="text-xs text-white/75">{flag(s.cc)} {s.area}</p>
+        <h3 className="font-display text-2xl leading-tight">{s.name}</h3>
+        <p className="mt-1 text-sm text-white/80 line-clamp-2">{s.line}</p>
+      </div>
+    </Link>
   )
 }

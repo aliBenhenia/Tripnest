@@ -57,8 +57,8 @@ export default function BottomNavigation() {
       icon: Home,
     },
     {
-      name: "Explore",
-      href: "/explore",
+      name: "Search",
+      href: "/place",
       icon: Search,
     },
     {
@@ -101,9 +101,9 @@ export default function BottomNavigation() {
   return (
     <>
       {/* Mobile Bottom Navigation */}
-      <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-gray-200 flex justify-around py-2 md:hidden z-[45]">
-        {navigation.filter((item) => item.name !== 'Explore').map((item) => {
-          const isActive = pathname === item.href
+      <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-sand-50/95 backdrop-blur border-t border-ink/10 flex justify-around py-2 md:hidden z-[45]">
+        {navigation.filter((item) => item.name !== 'Stops').map((item) => {
+          const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
           return (
             <Link
               key={item.name}
@@ -120,7 +120,7 @@ export default function BottomNavigation() {
       </div>
 
       {/* Enhanced Desktop Navigation */}
-      <div className="hidden md:block fixed top-0 left-0 right-0 bg-white border-b border-gray-200 shadow-sm z-[45]">
+      <div className="hidden md:block fixed top-0 left-0 right-0 bg-sand-50/90 backdrop-blur border-b border-ink/10 z-[45]">
         <div className="max-w-7xl mx-auto px-4 lg:px-8">
           <div className="h-16 flex items-center justify-between">
             {/* Left section with logo and main nav */}
@@ -174,10 +174,8 @@ export default function BottomNavigation() {
               {/* CTA Button */}
               <Button 
                 onClick={() => router.push("/planner")}
-                className="relative overflow-hidden bg-gradient-to-r from-primary to-primary/90 
-                  text-white font-medium px-7 py-2.5 rounded-full
-                  shadow-[0_3px_16px_-5px_rgba(255,71,71,0.25)]
-                  hover:shadow-[0_6px_24px_-3px_rgba(255,71,71,0.35)]
+                className="relative overflow-hidden bg-ink hover:bg-ink/90
+                  text-white font-medium px-6 py-2.5 rounded-full
                   active:scale-[0.98] transition-all duration-200 group
                   before:absolute before:inset-0 before:bg-[linear-gradient(90deg,rgba(255,255,255,0.1),rgba(255,255,255,0.2))] 
                   before:translate-x-[-100%] before:animate-[shimmer_2s_infinite] 
@@ -188,7 +186,7 @@ export default function BottomNavigation() {
               >
                 <div className="relative flex items-center gap-2">
                   <Plane className="w-4 h-4" />
-                  <span className="relative z-10 text-sm">Plan a Trip</span>
+                  <span className="relative z-10 text-sm">Plan a trip</span>
                   <svg 
                     className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" 
                     viewBox="0 0 24 24" 

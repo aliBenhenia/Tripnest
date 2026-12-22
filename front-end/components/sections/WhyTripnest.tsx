@@ -1,13 +1,13 @@
 import Link from "next/link"
-import { MapPin, CalendarDays, Wallet, CloudSun, MessageCircle, Bus, Heart, ArrowRight } from "lucide-react"
+import { MapPin, CalendarDays, Wallet, CloudSun, MessageCircle, Bus, ArrowRight } from "lucide-react"
 
 const FEATURES = [
   {
     icon: MapPin,
-    title: "Cities, without the guesswork",
-    text: "Each city page shows real sights with photos and a map, so you can decide in minutes where you actually want to go.",
-    href: "/explore",
-    cta: "Browse cities",
+    title: "Any city, without the guesswork",
+    text: "Search any place on Earth and see what to visit, where to sleep and where to eat on one map, with filters that matter.",
+    href: "/place",
+    cta: "Search a city",
   },
   {
     icon: CalendarDays,
@@ -46,23 +46,18 @@ const FEATURES = [
   },
 ]
 
-const STEPS = [
-  { n: "1", title: "Pick your cities", text: "Explore Marrakech, Fes, Chefchaouen and more. Tap the heart on places you like." },
-  { n: "2", title: "Shape your days", text: "Create a trip, add dates, then drop activities into each day. Change it as often as you want." },
-  { n: "3", title: "Travel with it", text: "Your packing list, budget and documents stay in your account, ready on your phone." },
-]
 
 export function WhyTripnest() {
   return (
     <>
-      <section className="px-4 md:px-8 lg:px-16 py-12 md:py-16 bg-gray-50">
+      <section className="px-4 md:px-8 lg:px-16 py-12 md:py-16 bg-sand-100">
         <div className="max-w-6xl mx-auto">
           <p className="text-sm font-semibold text-primary uppercase tracking-wide">Why Tripnest</p>
           <h2 className="mt-2 text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 max-w-3xl">
-            Everything you look up before a trip to Morocco, in one place
+            Everything you look up before a trip, in one place
           </h2>
           <p className="mt-3 text-gray-600 max-w-2xl">
-            No more twenty open tabs. Tripnest keeps the cities, your plan and the practical bits together, and it&apos;s free.
+            No more twenty open tabs. Tripnest keeps the places, your plan and the practical bits together, and it&apos;s free. Going to Morocco? You also get a Darija phrasebook and train and bus tips.
           </p>
 
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -86,23 +81,6 @@ export function WhyTripnest() {
         </div>
       </section>
 
-      <section className="px-4 md:px-8 lg:px-16 py-12 md:py-16">
-        <div className="max-w-6xl mx-auto">
-          <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">From idea to itinerary in three steps</h2>
-          <ol className="mt-8 grid gap-6 md:grid-cols-3">
-            {STEPS.map((s) => (
-              <li key={s.n} className="relative rounded-2xl border border-gray-200 p-6">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-900 text-white font-semibold">{s.n}</span>
-                <h3 className="mt-4 text-lg font-semibold text-gray-900">{s.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-gray-600">{s.text}</p>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-6 flex items-center gap-2 text-sm text-gray-500">
-            <Heart size={16} className="text-rose-500" /> Made in El Jadida, Morocco.
-          </p>
-        </div>
-      </section>
     </>
   )
 }

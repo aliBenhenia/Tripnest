@@ -1,61 +1,37 @@
-'use client'
-
 import Link from 'next/link'
+import { TripnestMark } from './logo'
 
 export function Footer() {
   return (
-    <footer className="w-full bg-gray-100 mt-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-8 sm:gap-6 lg:gap-8">
-          {/* About Section */}
-          <div className="col-span-2 sm:col-span-1">
-            <h3 className="font-medium text-gray-900 mb-3 text-sm sm:text-base">About</h3>
-            <ul className="space-y-2">
-              <li>
-                <p className="text-xs sm:text-sm text-gray-600">
-                  Tripnest helps you plan trips, save stops, and pack smarter.
-                </p>
-              </li>
-            </ul>
+    <footer className="mt-16 border-t border-ink/10">
+      <div className="mx-auto grid max-w-6xl gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <TripnestMark />
+            <span className="font-display text-xl font-semibold">trip<span className="text-blue-500">nest</span></span>
           </div>
-
-          {/* Explore Section */}
-          <div className="col-span-2 sm:col-span-1">
-            <h3 className="font-medium text-gray-900 mb-3 text-sm sm:text-base">Explore</h3>
-            <ul className="space-y-2">
-              <li><Link href="/explore" className="text-gray-600 hover:text-gray-900 text-xs sm:text-sm">Explore Places</Link></li>
-              <li><Link href="/city/chefchaouen" className="text-gray-600 hover:text-gray-900 text-xs sm:text-sm">City Guides</Link></li>
-            </ul>
-          </div>
-
-          {/* Plan Section */}
-          <div className="col-span-2 sm:col-span-1">
-            <h3 className="font-medium text-gray-900 mb-3 text-sm sm:text-base">Plan</h3>
-            <ul className="space-y-2">
-              <li><Link href="/planner" className="text-gray-600 hover:text-gray-900 text-xs sm:text-sm">Trip Planner</Link></li>
-              <li><Link href="/toolkit" className="text-gray-600 hover:text-gray-900 text-xs sm:text-sm">Travel Toolkit</Link></li>
-              <li><Link href="/trips" className="text-gray-600 hover:text-gray-900 text-xs sm:text-sm">Trip Stops</Link></li>
-              <li><Link href="/saved" className="text-gray-600 hover:text-gray-900 text-xs sm:text-sm">Saved Items</Link></li>
-            </ul>
-          </div>
-
-          {/* Account Section */}
-          <div className="col-span-2 sm:col-span-1">
-            <h3 className="font-medium text-gray-900 mb-3 text-sm sm:text-base">Account</h3>
-            <ul className="space-y-2">
-              <li><Link href="/auth/login" className="text-gray-600 hover:text-gray-900 text-xs sm:text-sm">Log in</Link></li>
-              <li><Link href="/auth/signup" className="text-gray-600 hover:text-gray-900 text-xs sm:text-sm">Create account</Link></li>
-              <li><Link href="/profile" className="text-gray-600 hover:text-gray-900 text-xs sm:text-sm">Profile</Link></li>
-            </ul>
-          </div>
+          <p className="mt-3 text-sm text-ink/60">A free trip planner for anywhere, with extra care for Morocco. Made in El Jadida.</p>
         </div>
-
-        <div className="mt-8 pt-6 border-t border-gray-200">
-          <p className="mt-4 text-xs sm:text-sm text-gray-500 text-center sm:text-left">
-            © 2026 Tripnest, by <a href="https://github.com/aliBenhenia" className="underline">Ali Benhenia</a>. City photos and texts partly from Wikipedia; maps from OpenStreetMap.
-          </p>
-        </div>
+        <FooterCol title="Find" links={[['/place', 'Search any city'], ['/explore', 'Morocco map'], ['/place?name=Marrakech&lat=31.6295&lon=-7.9811&area=Morocco', 'Marrakech guide']]} />
+        <FooterCol title="Plan" links={[['/planner', 'Trip planner'], ['/toolkit', 'Travel toolkit'], ['/saved', 'Saved places']]} />
+        <FooterCol title="Tripnest" links={[['/investors', 'For investors'], ['mailto:alibenhenia1@gmail.com', 'Contact'], ['https://github.com/aliBenhenia/Tripnest', 'Source code']]} />
+      </div>
+      <div className="border-t border-ink/10 py-5 text-center text-xs text-ink/45">
+        © {new Date().getFullYear()} Tripnest · Map data © OpenStreetMap contributors · Text and photos from Wikipedia
       </div>
     </footer>
+  )
+}
+
+function FooterCol({ title, links }: { title: string; links: [string, string][] }) {
+  return (
+    <div>
+      <h3 className="text-sm font-semibold text-ink">{title}</h3>
+      <ul className="mt-3 space-y-2 text-sm">
+        {links.map(([href, label]) => (
+          <li key={href}><Link href={href} className="text-ink/60 hover:text-ink">{label}</Link></li>
+        ))}
+      </ul>
+    </div>
   )
 }

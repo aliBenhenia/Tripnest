@@ -3,6 +3,7 @@
 import '@ant-design/v5-patch-for-react-19';
 import { ReactNode, useEffect } from 'react';
 import { Provider } from 'react-redux';
+import { ConfigProvider } from 'antd';
 import { initializeAuth } from './slices/authSlice';
 import { store } from './store';
 
@@ -15,5 +16,11 @@ export function Providers({ children }: { children: ReactNode }) {
     store.dispatch(initializeAuth());
   }, []);
 
-  return <Provider store={store} serverState={serverState}>{children}</Provider>;
+  return (
+    <Provider store={store} serverState={serverState}>
+      <ConfigProvider theme={{ token: { colorPrimary: '#DC5F33', colorLink: '#C24A22', borderRadius: 12, fontFamily: 'inherit' } }}>
+        {children}
+      </ConfigProvider>
+    </Provider>
+  );
 }

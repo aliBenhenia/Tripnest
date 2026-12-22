@@ -2,7 +2,7 @@ import type React from "react";
 import { Suspense } from "react";
 import "./globals.css";
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Fraunces } from "next/font/google";
 import BottomNavigation from "@/components/bottom-navigation";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Providers } from "@/lib/redux/provider";
@@ -10,6 +10,7 @@ import TripPlannerButton from '@/components/TripPlannerButton';
 import { Toaster } from 'react-hot-toast';
 import { Skeleton } from 'antd';
 
+const fraunces = Fraunces({ subsets: ["latin"], display: "swap", variable: "--font-display", axes: ["opsz", "SOFT"] });
 // Optimize font loading
 const inter = Inter({ 
   subsets: ["latin"],
@@ -18,17 +19,17 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Tripnest: plan your trip to Morocco",
-  description: "Discover Moroccan cities and sights, save your favourites, and plan trips with itinerary, packing list and budget.",
+  title: "Tripnest: plan a trip to anywhere",
+  description: "Search any city in the world, find places to stay, eat and see on one map, and plan the trip with itinerary, packing list and budget. Free.",
   applicationName: 'Tripnest',
   icons: { icon: '/icon.svg' },
-  keywords: ['morocco', 'travel', 'tourism', 'cities', 'experiences', 'destinations'],
+  keywords: ['trip planner', 'travel', 'hotels', 'restaurants', 'things to do', 'itinerary', 'morocco'],
   authors: [{ name: 'Ali Benhenia' }],
   openGraph: {
     type: 'website',
     locale: 'en_US',
     title: 'Tripnest',
-    description: 'Explore the beautiful cities and experiences of Morocco',
+    description: 'Search any city, see what to do, where to stay and eat, and plan the trip. Free.',
     siteName: 'Tripnest',
   },
 };
@@ -80,17 +81,17 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className={inter.className}>
+    <html lang="en" className={`${inter.className} ${fraunces.variable}`}>
       <head>
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="format-detection" content="telephone=no" />
         <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="theme-color" content="#ffffff" />
+        <meta name="theme-color" content="#FBF7F0" />
       </head>
-      <body className="min-h-screen bg-gray-100">
+      <body className="min-h-screen bg-sand-50">
         <ErrorBoundary>
-          <div className="min-h-screen w-full bg-white text-black">
+          <div className="min-h-screen w-full bg-sand-50 text-ink">
             <div className="container mx-auto px-4 md:px-6">
               <Providers>
                 <main className="md:pt-16 pb-16 md:pb-0">
