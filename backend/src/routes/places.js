@@ -95,7 +95,7 @@ const publicCache = (res, seconds) =>
 
 /* ---------- search ---------- */
 
-const PLACE_TYPES = new Set(['city', 'town', 'village', 'hamlet', 'suburb', 'island', 'county', 'state', 'country', 'locality', 'municipality', 'region', 'district']);
+const PLACE_TYPES = new Set(['city', 'town', 'village', 'hamlet', 'suburb', 'island', 'county', 'state', 'country', 'locality', 'municipality', 'region', 'district', 'province', 'administrative']);
 
 function fromPhoton(f) {
   const p = f.properties || {};
@@ -141,15 +141,17 @@ async function searchPlaces(q) {
   return list
     .filter((p) => p.name && Number.isFinite(p.lat) && Number.isFinite(p.lon))
     .filter((p) => { const k = `${p.name}|${p.area}`; if (seen.has(k)) return false; seen.add(k); return true; })
-    // Cities and towns first: that is what people search for.
-    .sort((a, b) => Number(PLACE_TYPES.has(b.kind)) - Number(PLACE_TYPES.has(a.kind)))
+    // Cities and towns first, and an exact name before a partial one: that is what people search for.
+    .map((p, i) => ({ p, rank: (PLACE_TYPES.has(p.kind) ? 0 : 10) + (p.name.toLowerCase() === q.toLowerCase() ? 0 : 5) + (/aerodrome|airport|station/i.test(`${p.kind} ${p.name}`) ? 20 : 0) + i * 0.1 }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ p }) => p)
     .slice(0, 8);
 }
 
 router.get('/search', catchAsync(async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 100);
   if (q.length < 2) return res.json([]);
-  const results = await cachedCall(`search:${q.toLowerCase()}`, 7 * 86400, () => searchPlaces(q));
+  const results = await cachedCall(`search2:${q.toLowerCase()}`, 7 * 86400, () => searchPlaces(q));
   publicCache(res, 86400);
   res.json(results);
 }));
@@ -182,10 +184,11 @@ function overpass(query) {
     getJson(url, {
       method: 'POST',
       timeout: 20000,
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      // Overpass refuses "Accept: application/json" (406); it sends JSON because the query asks for it.
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: '*/*' },
       body: `data=${encodeURIComponent(query)}`,
     }).then((d) => { if (!Array.isArray(d.elements)) throw new Error('bad answer'); return d.elements; }),
-  ), 3500);
+  ), 3000);
 }
 
 function distanceKm(aLat, aLon, bLat, bLon) {
@@ -254,9 +257,26 @@ async function addPhotos(places) {
   } catch { /* photos are a bonus */ }
 }
 
+/** When OpenStreetMap servers are all busy, sights still come from Wikipedia articles nearby. */
+async function wikipediaSights(lat, lon, radius) {
+  const d = await getJson(`https://en.wikipedia.org/w/api.php?action=query&format=json&generator=geosearch&ggscoord=${lat}|${lon}&ggsradius=${Math.min(radius, 10000)}&ggslimit=60&prop=coordinates|pageimages|description&piprop=thumbnail&pithumbsize=640`, { timeout: 8000 });
+  return Object.values(d.query?.pages || {})
+    .filter((p) => p.coordinates?.[0] && !/^(List of|Geography of|History of)/.test(p.title))
+    .map((p) => ({
+      type: 'node', id: p.pageid, lat: p.coordinates[0].lat, lon: p.coordinates[0].lon,
+      tags: { name: p.title, tourism: 'attraction', wikipedia: `en:${p.title}`, description: p.description || '', image: p.thumbnail?.source || '' },
+    }));
+}
+
 async function loadPlaces(lat, lon, category, radius) {
   const lines = CATEGORIES[category].map((q) => `${q}(around:${radius},${lat},${lon});`).join('');
-  const elements = await overpass(`[out:json][timeout:25];(${lines});out center tags 400;`);
+  let elements;
+  try {
+    elements = await overpass(`[out:json][timeout:22];(${lines});out center tags 400;`);
+  } catch (err) {
+    if (category !== 'sights') throw err;
+    elements = await wikipediaSights(lat, lon, radius);
+  }
   const seen = new Set();
   const places = elements
     .filter((el) => el.tags?.name && (el.lat ?? el.center?.lat) != null)

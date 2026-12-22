@@ -79,7 +79,7 @@ async function get<T>(url: string, signal?: AbortSignal, tries = 2): Promise<T> 
 }
 
 export const searchPlaces = (q: string, signal?: AbortSignal) =>
-  get<PlaceHit[]>(`${API}/search?q=${encodeURIComponent(q)}`, signal, 1);
+  get<PlaceHit[]>(`${API}/search?v=2&q=${encodeURIComponent(q)}`, signal, 1);
 
 export const nearby = (lat: number, lon: number, category: CategoryId, radius: number, signal?: AbortSignal) =>
   get<{ places: Place[] }>(`${API}/nearby?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&category=${category}&radius=${radius}`, signal, 3)

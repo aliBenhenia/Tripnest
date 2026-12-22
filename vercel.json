@@ -14,7 +14,7 @@
       "entrypoint": "src/server.js",
       "functions": {
         "src/server.js": {
-          "maxDuration": 30
+          "maxDuration": 60
         }
       }
     }
