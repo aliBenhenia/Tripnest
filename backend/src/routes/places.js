@@ -28,8 +28,9 @@ const memory = new Map();
 
 async function cachedCall(key, freshSeconds, load) {
   const now = Date.now();
+  const freshFor = (data) => (typeof freshSeconds === 'function' ? freshSeconds(data) : freshSeconds);
   const mem = memory.get(key);
-  if (mem && now - mem.savedAt < freshSeconds * 1000) return mem.data;
+  if (mem && now - mem.savedAt < freshFor(mem.data) * 1000) return mem.data;
 
   let stored = null;
   const dbReady = mongoose.connection.readyState === 1;
@@ -38,7 +39,7 @@ async function cachedCall(key, freshSeconds, load) {
       stored = await ApiCache.findById(key).lean().maxTimeMS(3000);
     } catch { /* the cache is optional */ }
   }
-  if (stored && now - new Date(stored.savedAt).getTime() < freshSeconds * 1000) {
+  if (stored && now - new Date(stored.savedAt).getTime() < freshFor(stored.data) * 1000) {
     memory.set(key, { data: stored.data, savedAt: new Date(stored.savedAt).getTime() });
     return stored.data;
   }
@@ -257,6 +258,46 @@ async function addPhotos(places) {
   } catch { /* photos are a bonus */ }
 }
 
+/** Second source: the Photon search engine (komoot), asked for each kind of place inside the area. */
+const PHOTON_TERMS = {
+  hotels: [['hotel', ['tourism:hotel', 'tourism:motel', 'tourism:resort']], ['guest house', ['tourism:guest_house', 'tourism:apartment', 'tourism:chalet']], ['hostel', ['tourism:hostel']]],
+  food: [['restaurant', ['amenity:restaurant']], ['fast food', ['amenity:fast_food']]],
+  cafes: [['cafe', ['amenity:cafe']], ['bakery', ['shop:bakery']]],
+  sights: [['museum', ['tourism:museum', 'tourism:gallery']], ['attraction', ['tourism:attraction', 'tourism:viewpoint']], ['monument', ['historic:monument', 'historic:castle', 'historic:memorial', 'historic:ruins']]],
+  nature: [['park', ['leisure:park', 'leisure:garden']], ['beach', ['natural:beach']]],
+  nightlife: [['bar', ['amenity:bar', 'amenity:pub']], ['club', ['amenity:nightclub']]],
+  shopping: [['mall', ['shop:mall', 'shop:department_store']], ['market', ['amenity:marketplace']], ['souvenir', ['shop:gift', 'shop:souvenir', 'shop:crafts']]],
+};
+
+async function photonPlaces(lat, lon, category, radius) {
+  const dLat = radius / 111000;
+  const dLon = radius / (111000 * Math.cos((lat * Math.PI) / 180));
+  const bbox = [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map((n) => n.toFixed(5)).join(',');
+  const lists = await Promise.all(PHOTON_TERMS[category].map(async ([q, tags]) => {
+    const filter = tags.map((t) => `&osm_tag=${encodeURIComponent(t)}`).join('');
+    try {
+      const d = await getJson(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&bbox=${bbox}&limit=50&lang=en${filter}`, { timeout: 8000 });
+      return d.features || [];
+    } catch {
+      return [];
+    }
+  }));
+  return lists.flat().map((f) => {
+    const p = f.properties || {};
+    const [fLon, fLat] = f.geometry.coordinates;
+    return {
+      type: { N: 'node', W: 'way', R: 'relation' }[p.osm_type] || 'node',
+      id: p.osm_id,
+      lat: fLat,
+      lon: fLon,
+      tags: { name: p.name, [p.osm_key]: p.osm_value, 'addr:street': p.street, 'addr:housenumber': p.housenumber, 'addr:city': p.city },
+    };
+  }).filter((el) => el.tags.name);
+}
+
+const withDeadline = (promise, ms) =>
+  Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('too slow')), ms))]);
+
 /** When OpenStreetMap servers are all busy, sights still come from Wikipedia articles nearby. */
 async function wikipediaSights(lat, lon, radius) {
   const d = await getJson(`https://en.wikipedia.org/w/api.php?action=query&format=json&generator=geosearch&ggscoord=${lat}|${lon}&ggsradius=${Math.min(radius, 10000)}&ggslimit=60&prop=coordinates|pageimages|description&piprop=thumbnail&pithumbsize=640`, { timeout: 8000 });
@@ -271,11 +312,18 @@ async function wikipediaSights(lat, lon, radius) {
 async function loadPlaces(lat, lon, category, radius) {
   const lines = CATEGORIES[category].map((q) => `${q}(around:${radius},${lat},${lon});`).join('');
   let elements;
+  let source = 'osm';
   try {
-    elements = await overpass(`[out:json][timeout:22];(${lines});out center tags 400;`);
+    elements = await withDeadline(overpass(`[out:json][timeout:18];(${lines});out center tags 400;`), 20000);
   } catch (err) {
-    if (category !== 'sights') throw err;
-    elements = await wikipediaSights(lat, lon, radius);
+    // OpenStreetMap's query servers are busy: use the search engine, and Wikipedia for sights.
+    source = 'fallback';
+    const [found, wiki] = await Promise.all([
+      photonPlaces(lat, lon, category, radius),
+      category === 'sights' ? wikipediaSights(lat, lon, radius).catch(() => []) : [],
+    ]);
+    elements = [...found, ...wiki];
+    if (!elements.length) throw err;
   }
   const seen = new Set();
   const places = elements
@@ -285,7 +333,7 @@ async function loadPlaces(lat, lon, category, radius) {
     .sort((a, b) => b.score - a.score || a.distanceKm - b.distanceKm)
     .slice(0, 150);
   await addPhotos(places);
-  return places;
+  return { source, places };
 }
 
 router.get('/nearby', catchAsync(async (req, res) => {
@@ -298,10 +346,11 @@ router.get('/nearby', catchAsync(async (req, res) => {
   }
   if (!CATEGORIES[category]) return res.status(400).json({ message: `Unknown category: ${category}` });
   // About 1 km grid, so people searching the same city share one copy.
-  const key = `nearby:${category}:${radius}:${lat.toFixed(2)},${lon.toFixed(2)}`;
-  const places = await cachedCall(key, 3 * 86400, () => loadPlaces(lat, lon, category, radius));
-  publicCache(res, 86400);
-  res.json({ category, radius, count: places.length, places });
+  const key = `nearby2:${category}:${radius}:${lat.toFixed(2)},${lon.toFixed(2)}`;
+  // Full OpenStreetMap answers stay fresh for days; a fallback answer is replaced after an hour.
+  const { source, places } = await cachedCall(key, (d) => (d.source === 'osm' ? 3 * 86400 : 3600), () => loadPlaces(lat, lon, category, radius));
+  publicCache(res, source === 'osm' ? 86400 : 600);
+  res.json({ category, radius, source, count: places.length, places });
 }));
 
 /* ---------- about a place: description, photo, weather ---------- */
