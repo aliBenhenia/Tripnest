@@ -30,7 +30,12 @@ export default function PlacesMap({
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(map.current);
       // The map can start hidden (phone list view): redraw it when it gets a size.
-      const ro = new ResizeObserver(() => map.current?.invalidateSize());
+      const ro = new ResizeObserver(() => {
+        if (!el.current?.offsetWidth) return;
+        map.current?.invalidateSize();
+        fitted.current = null;
+        draw();
+      });
       ro.observe(el.current);
       layer.current = leaflet.layerGroup().addTo(map.current);
       draw();
@@ -44,7 +49,7 @@ export default function PlacesMap({
 
   function draw() {
     const leaflet = L.current;
-    if (!leaflet || !map.current || !layer.current) return;
+    if (!leaflet || !map.current || !layer.current || !el.current?.offsetWidth) return;
     layer.current.clearLayers();
     const bounds: [number, number][] = [];
     places.slice(0, 120).forEach((p, i) => {
