@@ -219,7 +219,7 @@ function toPlace(el, lat, lon, category) {
   const stars = parseFloat(t.stars);
   const score =
     (t.wikidata ? 4 : 0) + (t.wikipedia ? 3 : 0) + (t.website || t['contact:website'] ? 2 : 0) +
-    (t.opening_hours ? 1 : 0) + (commons(t) ? 2 : 0) + (stars ? stars / 2 : 0) + (t['name:en'] ? 1 : 0);
+    (t.opening_hours ? 1 : 0) + (commons(t) ? 2 : 0) + (stars ? stars / 2 : 0) + (t['name:en'] ? 1 : 0) - (t.fromWiki ? 4 : 0);
   return {
     id: `${el.type[0]}${el.id}`,
     name: t['name:en'] || t.name,
@@ -295,17 +295,23 @@ async function photonPlaces(lat, lon, category, radius) {
   }).filter((el) => el.tags.name);
 }
 
+let overpassDownUntil = 0;
+
 const withDeadline = (promise, ms) =>
   Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('too slow')), ms))]);
+
+// Wikipedia articles near a point that are not places to visit.
+const NOT_A_SIGHT = /\b(ministry|government|agency|company|corporation|broadcasting|newspaper|bank|school|university|college|hospital|station|railway|line|ward|district|neighbou?rhood|municipality|prefecture|era|period|war|battle|siege|incident|election|embassy|office|headquarters|court|police|stock exchange|hotel|street|road|avenue|expressway|subway|metro|airport|people|born|family)\b/i;
 
 /** When OpenStreetMap servers are all busy, sights still come from Wikipedia articles nearby. */
 async function wikipediaSights(lat, lon, radius) {
   const d = await getJson(`https://en.wikipedia.org/w/api.php?action=query&format=json&generator=geosearch&ggscoord=${lat}|${lon}&ggsradius=${Math.min(radius, 10000)}&ggslimit=60&prop=coordinates|pageimages|description&piprop=thumbnail&pithumbsize=640`, { timeout: 8000 });
   return Object.values(d.query?.pages || {})
     .filter((p) => p.coordinates?.[0] && !/^(List of|Geography of|History of)/.test(p.title))
+    .filter((p) => !NOT_A_SIGHT.test(`${p.title} ${p.description || ''}`))
     .map((p) => ({
       type: 'node', id: p.pageid, lat: p.coordinates[0].lat, lon: p.coordinates[0].lon,
-      tags: { name: p.title, tourism: 'attraction', wikipedia: `en:${p.title}`, description: p.description || '', image: p.thumbnail?.source || '' },
+      tags: { name: p.title, tourism: 'attraction', wikipedia: `en:${p.title}`, description: p.description || '', image: p.thumbnail?.source || '', fromWiki: 'yes' },
     }));
 }
 
@@ -313,16 +319,19 @@ async function loadPlaces(lat, lon, category, radius) {
   const lines = CATEGORIES[category].map((q) => `${q}(around:${radius},${lat},${lon});`).join('');
   let elements;
   let source = 'osm';
+  // The search engine starts at once, so a busy OpenStreetMap server costs a few seconds, not thirty.
+  const backup = Promise.all([
+    photonPlaces(lat, lon, category, radius),
+    category === 'sights' ? wikipediaSights(lat, lon, radius).catch(() => []) : [],
+  ]).then(([a, b]) => [...a, ...b]);
+  backup.catch(() => {});
   try {
-    elements = await withDeadline(overpass(`[out:json][timeout:18];(${lines});out center tags 400;`), 20000);
+    if (Date.now() < overpassDownUntil) throw new Error('OpenStreetMap servers were busy a moment ago');
+    elements = await withDeadline(overpass(`[out:json][timeout:15];(${lines});out center tags 400;`), 9000);
   } catch (err) {
-    // OpenStreetMap's query servers are busy: use the search engine, and Wikipedia for sights.
+    overpassDownUntil = Date.now() + 2 * 60 * 1000;
     source = 'fallback';
-    const [found, wiki] = await Promise.all([
-      photonPlaces(lat, lon, category, radius),
-      category === 'sights' ? wikipediaSights(lat, lon, radius).catch(() => []) : [],
-    ]);
-    elements = [...found, ...wiki];
+    elements = await backup;
     if (!elements.length) throw err;
   }
   const seen = new Set();
@@ -346,7 +355,7 @@ router.get('/nearby', catchAsync(async (req, res) => {
   }
   if (!CATEGORIES[category]) return res.status(400).json({ message: `Unknown category: ${category}` });
   // About 1 km grid, so people searching the same city share one copy.
-  const key = `nearby2:${category}:${radius}:${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const key = `nearby3:${category}:${radius}:${lat.toFixed(2)},${lon.toFixed(2)}`;
   // Full OpenStreetMap answers stay fresh for days; a fallback answer is replaced after an hour.
   const { source, places } = await cachedCall(key, (d) => (d.source === 'osm' ? 3 * 86400 : 3600), () => loadPlaces(lat, lon, category, radius));
   publicCache(res, source === 'osm' ? 86400 : 600);
