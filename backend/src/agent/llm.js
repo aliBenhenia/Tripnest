@@ -75,7 +75,7 @@ function createChat(req) {
           body: JSON.stringify({ model: p.model, messages, tools, tool_choice: 'auto', temperature: 0.4, max_tokens: 1800 }),
           signal: AbortSignal.timeout(timeout),
         });
-        if (!res.ok) throw new Error(`${res.status}`);
+        if (!res.ok) throw new Error(`${res.status} ${(await res.text().catch(() => '')).slice(0, 200)}`);
         const data = await res.json();
         const msg = data.choices?.[0]?.message;
         if (!msg) throw new Error('empty answer');
@@ -88,6 +88,7 @@ function createChat(req) {
         return { message: msg, engine: p.name };
       } catch (e) {
         errors.push(`${p.name}: ${e.message}`);
+        console.warn(`AI provider ${p.name} failed:`, e.message);
         resting.set(p.name, Date.now() + REST_MS);
         if (p === sticky) sticky = null;
       }

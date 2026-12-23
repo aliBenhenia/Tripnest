@@ -313,7 +313,7 @@ async function runAgent({ req, base, message, current, emit }) {
     }
     return alone('Finishing the plan');
   } catch (e) {
-    if (!e.noModel) console.error('Agent error:', e.message);
+    console.error('Agent fell back:', e.message);
     return alone(e.noModel ? 'Planning with Tripnest\'s own engine' : null);
   }
 }
