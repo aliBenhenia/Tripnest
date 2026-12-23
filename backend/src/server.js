@@ -49,6 +49,9 @@ app.use('/api/places', (req, res, next) => {
   next();
 }, places);
 
+// AI trip planner: plans from one sentence with Tripnest's own data. No account or database needed.
+app.use('/api/agent', require('./routes/agent'));
+
 app.use(async (req, res, next) => {
   try {
     await connectDB();

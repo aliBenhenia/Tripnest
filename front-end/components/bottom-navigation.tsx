@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Search, Home, Compass, Heart, User, Menu, LogOut, LogIn, Plane } from "lucide-react"
+import { Search, Home, Compass, Heart, User, Menu, LogOut, LogIn, Plane, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import useAuthRedux from "@/hooks/useAuthRedux"
 import { useState, useEffect } from "react"
@@ -173,7 +173,7 @@ export default function BottomNavigation() {
 
               {/* CTA Button */}
               <Button 
-                onClick={() => router.push("/planner")}
+                onClick={() => router.push("/plan")}
                 className="relative overflow-hidden bg-ink hover:bg-ink/90
                   text-white font-medium px-4 lg:px-6 py-2.5 rounded-full
                   active:scale-[0.98] transition-all duration-200 group
@@ -185,8 +185,8 @@ export default function BottomNavigation() {
                   after:duration-500 border-0"
               >
                 <div className="relative flex items-center gap-2">
-                  <Plane className="w-4 h-4" />
-                  <span className="relative z-10 text-sm hidden lg:inline">Plan a trip</span>
+                  <Sparkles className="w-4 h-4" />
+                  <span className="relative z-10 text-sm hidden lg:inline">Plan with AI</span>
                   <svg 
                     className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" 
                     viewBox="0 0 24 24" 

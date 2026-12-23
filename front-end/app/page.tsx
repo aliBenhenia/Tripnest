@@ -1,5 +1,6 @@
 'use client'
 
+import { AskAI } from '@/components/AskAI'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Landmark, BedDouble, UtensilsCrossed, Map, CalendarDays, Backpack } from 'lucide-react'
@@ -38,6 +39,7 @@ export default function Home() {
           </p>
           <div className="mt-8 max-w-xl">
             <WorldSearch />
+            <AskAI />
           </div>
         </div>
 

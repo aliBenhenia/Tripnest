@@ -1,4 +1,5 @@
-import { Bot, Plug, Search, MapPin, CalendarDays, CloudSun } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowRight, Bot, Plug, Search, MapPin, CalendarDays, CloudSun } from 'lucide-react'
 import { Footer } from '@/components/Footer'
 import { CopyField } from './copy-field'
 
@@ -70,6 +71,9 @@ export default function Developers() {
         <p className="mt-6 text-ink/65">
           Then ask: <span className="text-ink">&ldquo;Plan 3 days in Lisbon with Tripnest.&rdquo;</span>
         </p>
+        <Link href="/plan" className="mt-6 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white">
+          See an agent use these tools live <ArrowRight className="h-4 w-4" />
+        </Link>
       </section>
 
       <Footer />

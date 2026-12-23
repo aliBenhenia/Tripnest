@@ -9,6 +9,8 @@ export const metadata = {
 }
 
 const LIVE = [
+  'Plan with AI: one sentence in, a day-by-day plan out, with real places, walking routes and weather-aware days',
+  'An MCP server, so any AI agent (Claude, ChatGPT, Cursor) can plan trips with Tripnest',
   'Search any city, town or island in the world',
   'Sights, hotels, restaurants, cafés, parks, nightlife and shops around it, on a map with filters',
   'Photos and short stories from Wikipedia, and a 7-day forecast',
@@ -17,7 +19,7 @@ const LIVE = [
 ]
 
 const ROADMAP = [
-  { when: 'Next', what: 'Itineraries written by AI from your saved places, then edited by you' },
+  { when: 'Next', what: 'Save AI plans to your account and plan with friends in the same chat' },
   { when: 'Next', what: 'Booking links for stays and tours, so the plan becomes a trip in one click' },
   { when: 'Later', what: 'Offline trips on the phone, and shared live trips for groups' },
   { when: 'Later', what: 'Verified local partners in Morocco: riads, guides, drivers' },
