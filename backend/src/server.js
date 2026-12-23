@@ -19,6 +19,10 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
+// AI agents: Tripnest's public travel data as MCP tools (read-only, no account needed).
+// Mounted before the site's CORS rule because any MCP client, anywhere, may call it.
+app.use('/api/mcp', require('./routes/mcp'));
+
 app.use(cors({ origin: env.corsOrigin.split(',') }));
 app.use(express.json({ limit: '200kb' }));
 

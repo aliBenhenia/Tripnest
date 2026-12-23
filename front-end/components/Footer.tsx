@@ -14,7 +14,7 @@ export function Footer() {
         </div>
         <FooterCol title="Find" links={[['/place', 'Search any city'], ['/explore', 'Morocco map'], ['/place?name=Marrakech&lat=31.6295&lon=-7.9811&area=Morocco', 'Marrakech guide']]} />
         <FooterCol title="Plan" links={[['/planner', 'Trip planner'], ['/toolkit', 'Travel toolkit'], ['/saved', 'Saved places']]} />
-        <FooterCol title="Tripnest" links={[['/investors', 'For investors'], ['mailto:alibenhenia1@gmail.com', 'Contact'], ['https://github.com/aliBenhenia/Tripnest', 'Source code']]} />
+        <FooterCol title="Tripnest" links={[['/investors', 'For investors'], ['/developers', 'For AI agents (MCP)'], ['mailto:alibenhenia1@gmail.com', 'Contact'], ['https://github.com/aliBenhenia/Tripnest', 'Source code']]} />
       </div>
       <div className="border-t border-ink/10 py-5 text-center text-xs text-ink/45">
         © {new Date().getFullYear()} Tripnest · Map data © OpenStreetMap contributors · Text and photos from Wikipedia
