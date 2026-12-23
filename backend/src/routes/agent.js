@@ -6,7 +6,7 @@
  * No account needed. Read-only: it never touches anyone's saved trips.
  */
 const express = require('express');
-const { runAgent } = require('../agent/planner');
+const { runAgent, gather, finish, serverHasAI } = require('../agent/planner');
 
 const router = express.Router();
 
@@ -43,10 +43,28 @@ function currentPlan(p) {
   };
 }
 
+/** The context from step 1, sent back by the browser in step 2: checked and size-limited. */
+function context(c) {
+  if (!c || typeof c !== 'object' || !c.place) return null;
+  const p = currentPlan({ place: c.place, prompt: c.prompt, days: [], pool: c.pool });
+  if (!p) return null;
+  const days = Math.min(Math.max(Number(c.days) || 3, 1), 7);
+  const weather = Array.isArray(c.about?.weather?.days) ? c.about.weather.days.slice(0, 7).map((d) => ({
+    date: clean(d.date, 12), code: Number(d.code) || 0, max: Number(d.max) || 0, min: Number(d.min) || 0, rain: d.rain == null ? null : Number(d.rain),
+  })) : null;
+  return {
+    prompt: p.prompt, want: c.want && typeof c.want === 'object' ? c.want : null, days, place: p.place, pool: p.pool,
+    about: { summary: { extract: clean(c.about?.summary?.extract, 700), image: /^https:\/\//.test(c.about?.summary?.image || '') ? clean(c.about.summary.image, 500) : '' }, weather: weather ? { days: weather } : null },
+  };
+}
+
 router.post('/', express.json({ limit: '300kb' }), async (req, res) => {
+  const mode = req.body?.mode;
   const message = clean(req.body?.message, 500);
-  if (message.length < 2) return res.status(400).json({ message: 'Tell me where you want to go.' });
-  if (!allowed(req.ip)) return res.status(429).json({ message: 'You planned a lot this hour. Please try again a bit later.' });
+  if (mode !== 'finish' && message.length < 2) return res.status(400).json({ message: 'Tell me where you want to go.' });
+  if (mode !== 'finish' && !allowed(req.ip)) return res.status(429).json({ message: 'You planned a lot this hour. Please try again a bit later.' });
+  const ctx = mode === 'finish' ? context(req.body?.context) : null;
+  if (mode === 'finish' && !ctx) return res.status(400).json({ message: 'Missing trip details. Please plan again.' });
 
   res.status(200);
   res.set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
@@ -57,7 +75,9 @@ router.post('/', express.json({ limit: '300kb' }), async (req, res) => {
 
   const base = process.env.SELF_URL || `${req.headers['x-forwarded-proto'] || req.protocol}://${req.get('host')}`;
   try {
-    await runAgent({ req, base, message, current: currentPlan(req.body?.plan), emit });
+    if (mode === 'finish') finish({ context: ctx, picks: req.body?.picks, title: req.body?.title, summary: req.body?.summary, emit });
+    else if (serverHasAI()) await runAgent({ req, base, message, current: currentPlan(req.body?.plan), emit });
+    else await gather({ base, message, current: currentPlan(req.body?.plan), emit });
   } catch (e) {
     console.error('Agent failed:', e.message);
     emit({ type: 'say', text: 'Something went wrong while planning. Please try again.' });

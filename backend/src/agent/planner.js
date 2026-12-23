@@ -318,4 +318,94 @@ async function runAgent({ req, base, message, current, emit }) {
   }
 }
 
-module.exports = { runAgent, readRequest };
+
+/* ---------- two-step mode: Tripnest gathers, the visitor's browser asks the AI, Tripnest finishes ---------- */
+
+/** True when the server has its own AI key, so it can run the full tool-calling agent itself. */
+const serverHasAI = () => Boolean(process.env.OPENROUTER_API_KEY || process.env.AI_GATEWAY_API_KEY);
+
+/** Step 1: understand the request and fetch the real places and weather. */
+async function gather({ base, message, current, emit }) {
+  const started = Date.now();
+  const tools = makeTools(base);
+  const pool = new Pool(current?.pool || []);
+  const prompt = current?.prompt ? `${current.prompt}\n${message}` : message;
+  const want = readRequest(prompt);
+  const step = (text, call) => emit({ type: 'step', text, ...(call ? { call } : {}) });
+  let city = current?.place || null;
+
+  step('Reading your request');
+  if (!city) {
+    const query = want.place || message;
+    step(`Searching for ${query}`, `search_places("${query}")`);
+    let [hit] = await tools.search(query).catch(() => []);
+    if (!hit && want.place !== message) [hit] = await tools.search(message).catch(() => []);
+    if (!hit) {
+      emit({ type: 'say', text: `I couldn't find a place in "${message}". Try something like "3 days in Lisbon, food and history".` });
+      return;
+    }
+    city = hit;
+  }
+  step(`Checking the 7-day weather in ${city.name}`, `city_guide("${city.name}")`);
+  const aboutP = tools.guide(city.name, city.lat, city.lon).catch(() => null);
+  const need = ['sights', 'cafes', 'food', 'nature', ...(want.night ? ['nightlife'] : []), ...(want.shop ? ['shopping'] : [])]
+    .filter((c) => pool.of(c).length < 4);
+  await Promise.all(need.map(async (c) => {
+    try {
+      const found = await tools.nearby(city.lat, city.lon, c, 6, Math.max(5000, 50000 - (Date.now() - started)));
+      const n = found.slice(0, 18).filter((p) => pool.add(p)).length;
+      step(`Found ${n} ${LABEL[c]}`, `find_nearby(category: "${c}")`);
+    } catch { /* a category may be empty */ }
+  }));
+  const about = await aboutP;
+  const saysDays = /(\d+|one|two|three|four|five|six|seven)\s*-?\s*(days?|nights?|jours?|يوم|أيام|ايام)|week-?end|\bweek\b/i.test(message);
+  let days = want.days;
+  if (saysDays) days = readRequest(message).days;
+  else if (current?.days?.length) {
+    days = current.days.length
+      + (/(one|1|another|an?) (more|extra) day|add (a|one|another) day/i.test(message) ? 1 : 0)
+      - (/(one|1|a) (less|fewer) day|remove (a|one) day|shorter/i.test(message) ? 1 : 0);
+  }
+  days = Math.min(Math.max(days, 1), 7);
+  emit({
+    type: 'context',
+    context: {
+      prompt,
+      want,
+      days: Math.max(1, days),
+      place: { name: city.name, area: city.area || '', country: city.country || '', lat: city.lat, lon: city.lon },
+      about: about ? { summary: about.summary ? { extract: about.summary.extract || '', image: about.summary.image || '' } : null, weather: about.weather ? { days: about.weather.days } : null } : null,
+      pool: pool.list(),
+    },
+  });
+}
+
+/** Step 2: build the plan from the AI's picks, or alone when there are none. */
+function finish({ context, picks, title, summary, emit }) {
+  const pool = new Pool(context.pool || []);
+  const city = context.place;
+  const valid = Array.isArray(picks) ? picks.slice(0, 7).map((d) => ({
+    theme: String(d?.theme || '').slice(0, 80),
+    tip: String(d?.tip || '').slice(0, 220),
+    stops: Array.isArray(d?.stops) ? d.stops.map(String).filter((id) => pool.get(id)) : [],
+  })).filter((d) => d.stops.length >= 2) : [];
+  // Each place once, and the AI's answer only counts if it planned most of the days.
+  const seen = new Set();
+  for (const d of valid) d.stops = d.stops.filter((id) => !seen.has(id) && seen.add(id));
+  const useAI = valid.length >= Math.ceil((context.days || 1) / 2);
+  emit({ type: 'step', text: useAI ? 'Ordering each day into a walking route' : `Building your ${context.days}-day plan, grouped by area`, call: 'build_itinerary(...)' });
+  const plan = finishPlan({
+    pool, city, about: context.about,
+    engine: useAI ? 'ai' : 'tripnest',
+    picks: useAI ? valid : pickAlone(pool, city, context.want || readRequest(context.prompt || ''), context.days || 3),
+    title: useAI ? String(title || '').slice(0, 90) : '',
+    summary: useAI ? String(summary || '').slice(0, 300) : 'Real places from OpenStreetMap, grouped by area so you walk less, with the weather for each day.',
+  });
+  if (!plan.days.length) {
+    emit({ type: 'say', text: `Tripnest found too few places around ${city.name} to plan days. Try a bigger town nearby.` });
+    return;
+  }
+  emit({ type: 'plan', plan: { ...plan, prompt: context.prompt } });
+}
+
+module.exports = { runAgent, gather, finish, serverHasAI, readRequest };
